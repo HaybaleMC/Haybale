@@ -1,0 +1,80 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: realpeyaj <princejohnguadz271@gmail.com>
+Date: Fri, 11 Dec 2026 12:25:47 +0800
+Subject: [PATCH] HB-03 Plugin Loading Compatibility
+
+Problem: PaperPluginProviderFactory and SpigotPluginProviderFactory unconditionally rejected all unmarked plugins and had no blocklist or diagnostics recording.
+
+Implementation: Route both factories through HaybalePluginLoadGate.checkAndRecord(configuration) after normal metadata validation, preserving PluginMeta#isFoliaSupported() untouched while supporting explicit blocklists, explicit experimental approval with warnings, and compatibility registry tracking.
+
+Tests: io.haybale.haybale.compat.HaybalePluginLoadingTest
+Upstream-Ownership: Haybale-owned (isolated feature patch on top of Canvas)
+
+diff --git a/src/main/java/io/papermc/paper/plugin/provider/type/paper/PaperPluginProviderFactory.java b/src/main/java/io/papermc/paper/plugin/provider/type/paper/PaperPluginProviderFactory.java
+index 6369b13e1fcdbdb25dd9d6e4d3bffdedbee4f739..35130d6b8c448677b0d67a810485e8ae1ceda313 100644
+--- a/src/main/java/io/papermc/paper/plugin/provider/type/paper/PaperPluginProviderFactory.java
++++ b/src/main/java/io/papermc/paper/plugin/provider/type/paper/PaperPluginProviderFactory.java
+@@ -24,11 +24,9 @@ class PaperPluginProviderFactory implements PluginTypeFactory<PaperPluginParent,
+ 
+     @Override
+     public PaperPluginParent build(JarFile file, PaperPluginMeta configuration, Path source) {
+-        // Folia start - block plugins not marked as supported
+-        if (!configuration.isFoliaSupported()) {
+-            throw new RuntimeException("Could not load plugin '" + configuration.getDisplayName() + "' as it is not marked as supporting Folia!");
+-        }
+-        // Folia end - block plugins not marked as supported
++        // Haybale start - HB-03 - plugin loading compatibility policy
++        io.haybale.haybale.compat.HaybalePluginLoadGate.checkAndRecord(configuration);
++        // Haybale end - HB-03 - plugin loading compatibility policy
+         Logger jul = PaperPluginLogger.getLogger(configuration);
+         ComponentLogger logger = ComponentLogger.logger(jul.getName());
+         PluginProviderContext context = PluginProviderContextImpl.create(configuration, logger, source);
+diff --git a/src/main/java/io/papermc/paper/plugin/provider/type/spigot/SpigotPluginProviderFactory.java b/src/main/java/io/papermc/paper/plugin/provider/type/spigot/SpigotPluginProviderFactory.java
+index 58571a07c0cdc6c74ef46005c45ad4077046a9bf..d1379da153391bb6ae3966b25fd87c1bba741b4d 100644
+--- a/src/main/java/io/papermc/paper/plugin/provider/type/spigot/SpigotPluginProviderFactory.java
++++ b/src/main/java/io/papermc/paper/plugin/provider/type/spigot/SpigotPluginProviderFactory.java
+@@ -26,11 +26,6 @@ class SpigotPluginProviderFactory implements PluginTypeFactory<SpigotPluginProvi
+ 
+     @Override
+     public SpigotPluginProvider build(JarFile file, PluginDescriptionFile configuration, Path source) throws InvalidDescriptionException {
+-        // Folia start - block plugins not marked as supported
+-        if (!configuration.isFoliaSupported()) {
+-            throw new RuntimeException("Could not load plugin '" + configuration.getDisplayName() + "' as it is not marked as supporting Folia!");
+-        }
+-        // Folia end - block plugins not marked as supported
+         // Copied from SimplePluginManager#loadPlugins
+         // Spigot doesn't validate the name when the config is created, and instead when the plugin is loaded.
+         // Paper plugin configuration will do these checks in config serializer instead of when this is created.
+@@ -40,6 +35,9 @@ class SpigotPluginProviderFactory implements PluginTypeFactory<SpigotPluginProvi
+         } else if (name.indexOf(' ') != -1) {
+             throw new InvalidDescriptionException("Restricted name, cannot use 0x20 (space character) in a plugin name.");
+         }
++        // Haybale start - HB-03 - plugin loading compatibility policy (after normal metadata validation)
++        io.haybale.haybale.compat.HaybalePluginLoadGate.checkAndRecord(configuration);
++        // Haybale end - HB-03 - plugin loading compatibility policy
+ 
+         final List<Path> paperLibraryPaths;
+         if (configuration.getPaperPluginLoader() != null) {
+diff --git a/src/main/java/org/bukkit/craftbukkit/util/CraftMagicNumbers.java b/src/main/java/org/bukkit/craftbukkit/util/CraftMagicNumbers.java
+index 6fc7298597e07f3fdf24ccd54dd755b83ccc5a7f..793c1b321cc7b8b57a453fd80cf8cc2a962657cf 100644
+--- a/src/main/java/org/bukkit/craftbukkit/util/CraftMagicNumbers.java
++++ b/src/main/java/org/bukkit/craftbukkit/util/CraftMagicNumbers.java
+@@ -379,12 +379,13 @@ public final class CraftMagicNumbers implements UnsafeValues {
+             throw new InvalidPluginException("Unsupported API version " + descriptionFile.getAPIVersion());
+         }
+ 
+-        // Folia start - block plugins not marked as supported
+-        if (!descriptionFile.isFoliaSupported()) {
+-            throw new InvalidPluginException("Plugin " + descriptionFile.getFullName() + " is not marked as supporting regionized multithreading");
++        // Haybale start - HB-03 - honor plugin loading compatibility policy for Spigot plugins
++        final io.haybale.haybale.compat.PluginCompatibilityDecision haybaleDecision =
++            io.haybale.haybale.compat.HaybalePluginLoadGate.evaluate(descriptionFile);
++        if (!haybaleDecision.allowed()) {
++            throw new InvalidPluginException(haybaleDecision.reason());
+         }
+-
+-        // Folia end - block plugins not marked as supported
++        // Haybale end - HB-03 - honor plugin loading compatibility policy for Spigot plugins
+         if (toCheck.isOlderThan(minimumVersion)) {
+             // Older than supported
+             throw new InvalidPluginException("Plugin API version " + descriptionFile.getAPIVersion() + " is lower than the minimum allowed version. Please update or replace it.");
