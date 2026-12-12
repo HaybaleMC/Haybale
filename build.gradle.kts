@@ -48,7 +48,12 @@ subprojects {
     }
 
     repositories {
-        mavenCentral()
+        mavenCentral {
+            content {
+                excludeGroup("io.papermc")
+                excludeGroup("io.canvasmc")
+            }
+        }
         maven(paperMavenPublicUrl)
         maven(canvasMavenPublicUrl)
     }

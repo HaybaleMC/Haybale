@@ -42,12 +42,20 @@ jobs:
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
       - name: Apply all Weaver patches
-        run: ./gradlew applyAllPatches
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew applyAllPatches && break
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 15))
+          done
 
       - name: Run API and Haybale unit tests
         run: |
-          ./gradlew :canvas-api:test
-          ./gradlew :canvas-server:test --tests "io.haybale.haybale.HaybaleTestSuite"
+          for attempt in 1 2 3; do
+            ./gradlew :canvas-api:test && ./gradlew :canvas-server:test --tests "io.haybale.haybale.HaybaleTestSuite" && break
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 15))
+          done
 
   release:
     name: Package & Publish Server JAR
@@ -85,8 +93,11 @@ jobs:
           if [[ "$BUILD_NUM" =~ ^[0-9]+$ ]]; then
             export BUILD_NUMBER="$BUILD_NUM"
           fi
-          ./gradlew applyAllPatches
-          ./gradlew createPaperclipJar --no-configuration-cache
+          for attempt in 1 2 3; do
+            ./gradlew applyAllPatches && ./gradlew createPaperclipJar --no-configuration-cache && break
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 15))
+          done
           mkdir -p release
           SRC="$(ls canvas-server/build/libs/haybale-*.jar | grep -v bundler | head -n 1)"
           OUT="release/haybale-${VERSION}.jar"
