@@ -111,6 +111,30 @@ public final class HaybaleCompatibilityManager {
     }
 
     /**
+     * Returns whether legacy synchronous {@code Entity#teleport(...)} calls should be bridged
+     * safely onto Folia/Canvas {@code teleportAsync(...)} without blocking the calling tick thread.
+     */
+    public static boolean shouldBridgeLegacyTeleport() {
+        return shouldBridgeLegacyTeleport(io.papermc.paper.threadedregions.TickRegions.hasStarted());
+    }
+
+    static boolean shouldBridgeLegacyTeleport(final boolean tickRegionsStarted) {
+        return activeConfig.enabled() && tickRegionsStarted;
+    }
+
+    /**
+     * Resolves an initiated {@code teleportAsync} future for legacy synchronous {@code teleport(...)}
+     * callers without ever blocking a tick thread. Returns the completed result if already finished,
+     * or {@code true} once the async region transfer has been accepted.
+     */
+    public static boolean resolveLegacyTeleportFuture(final java.util.concurrent.CompletableFuture<Boolean> future) {
+        if (future.isDone()) {
+            return Boolean.TRUE.equals(future.getNow(Boolean.FALSE));
+        }
+        return true;
+    }
+
+    /**
      * Emits a concise post-enable startup compatibility summary line summarizing active policy,
      * evaluated plugin classifications, and any failures recorded during startup/enable.
      */

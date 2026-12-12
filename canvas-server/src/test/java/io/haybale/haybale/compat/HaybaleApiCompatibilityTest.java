@@ -170,6 +170,28 @@ class HaybaleApiCompatibilityTest {
         }
     }
 
+    @Test
+    void testLegacyTeleportAsyncBridgePolicyAndNonBlockingResolution() {
+        final HaybaleCompatibilityConfig previous = HaybaleCompatibilityManager.getConfig();
+        try {
+            HaybaleCompatibilityManager.setConfigForTesting(HaybaleCompatibilityConfig.defaults());
+            assertTrue(HaybaleCompatibilityManager.shouldBridgeLegacyTeleport(true));
+            assertFalse(HaybaleCompatibilityManager.shouldBridgeLegacyTeleport(false));
+
+            HaybaleCompatibilityManager.setConfigForTesting(HaybaleCompatibilityConfig.strictFallback());
+            assertFalse(HaybaleCompatibilityManager.shouldBridgeLegacyTeleport(true));
+
+            // Non-blocking resolution: in-flight returns true immediately without blocking
+            final java.util.concurrent.CompletableFuture<Boolean> inFlight = new java.util.concurrent.CompletableFuture<>();
+            assertTrue(HaybaleCompatibilityManager.resolveLegacyTeleportFuture(inFlight));
+            assertTrue(HaybaleCompatibilityManager.resolveLegacyTeleportFuture(java.util.concurrent.CompletableFuture.completedFuture(Boolean.TRUE)));
+            assertFalse(HaybaleCompatibilityManager.resolveLegacyTeleportFuture(java.util.concurrent.CompletableFuture.completedFuture(Boolean.FALSE)));
+            assertFalse(HaybaleCompatibilityManager.resolveLegacyTeleportFuture(java.util.concurrent.CompletableFuture.completedFuture(null)));
+        } finally {
+            HaybaleCompatibilityManager.setConfigForTesting(previous);
+        }
+    }
+
     private static Server getBukkitServerField() throws Exception {
         final Field field = Bukkit.class.getDeclaredField("server");
         field.setAccessible(true);

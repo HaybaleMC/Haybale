@@ -217,17 +217,23 @@ public final class HaybaleCompatTestPlugin extends JavaPlugin implements Listene
         ), null);
         final boolean entityInB = entityInBFuture.get(15, TimeUnit.SECONDS);
 
-        // Exercise CraftEntity#teleport UnsupportedOperationException attribution before removing the stand
-        final CompletableFuture<Boolean> syncTeleportBlocked = new CompletableFuture<>();
+        // Exercise legacy Entity#teleport bridged safely onto teleportAsync (Region B -> Region A)
+        final CompletableFuture<Boolean> legacyTeleportAcceptedFuture = new CompletableFuture<>();
         stand.getScheduler().run(this, t -> {
             try {
-                stand.teleport(regionALoc);
-                syncTeleportBlocked.complete(false);
-            } catch (final UnsupportedOperationException expected) {
-                syncTeleportBlocked.complete(true);
+                legacyTeleportAcceptedFuture.complete(stand.teleport(regionALoc));
+            } catch (final Throwable unexpected) {
+                getLogger().warning("Unexpected exception in legacy Entity#teleport bridge: " + unexpected);
+                legacyTeleportAcceptedFuture.complete(false);
             }
         }, null);
-        final boolean teleportUoe = syncTeleportBlocked.get(15, TimeUnit.SECONDS);
+        final boolean legacyTeleportAccepted = legacyTeleportAcceptedFuture.get(15, TimeUnit.SECONDS);
+
+        final CompletableFuture<Boolean> returnedToAFuture = new CompletableFuture<>();
+        stand.getScheduler().runDelayed(this, t -> returnedToAFuture.complete(
+            Bukkit.isOwnedByCurrentRegion(stand) && Bukkit.isOwnedByCurrentRegion(regionALoc)
+        ), () -> returnedToAFuture.complete(false), 5L);
+        final boolean returnedToA = returnedToAFuture.get(15, TimeUnit.SECONDS);
 
         final CountDownLatch retiredLatch = new CountDownLatch(1);
         stand.getScheduler().runDelayed(this, t -> {}, retiredLatch::countDown, 100L);
@@ -238,8 +244,10 @@ public final class HaybaleCompatTestPlugin extends JavaPlugin implements Listene
         Bukkit.getRegionScheduler().run(this, regionBLoc, t ->
             overworld.removePluginChunkTicket(regionBLoc.getBlockX() >> 4, regionBLoc.getBlockZ() >> 4, this));
         record("T06_ENTITY_SCHEDULER_AND_REGION_TRANSFER",
-            entityInA && Boolean.TRUE.equals(teleported) && entityInB && retiredFired,
-            "entityInA=" + entityInA + ", teleported=" + teleported + ", entityInB=" + entityInB + ", retired=" + retiredFired);
+            entityInA && Boolean.TRUE.equals(teleported) && entityInB && legacyTeleportAccepted && returnedToA && retiredFired,
+            "entityInA=" + entityInA + ", teleported=" + teleported + ", entityInB=" + entityInB
+                + ", legacyTeleportAccepted=" + legacyTeleportAccepted + ", returnedToA=" + returnedToA
+                + ", retired=" + retiredFired);
 
         // T07: AsyncScheduler + Legacy BukkitScheduler async bridge + cancellation
         if (legacy != null) {
@@ -392,11 +400,10 @@ public final class HaybaleCompatTestPlugin extends JavaPlugin implements Listene
             .orElse(false);
 
         record("T10B_UNSUPPORTED_API_ATTRIBUTION_AND_CLEAR",
-            teleportUoe && unloadWorldUoe && reloadUoe && reloadDataUoe && tickManagerUoe && tileEntityCountUoe
-                && apiErrorsBeforeClear >= 6L && totalFailuresBeforeClear >= 6L
+            unloadWorldUoe && reloadUoe && reloadDataUoe && tickManagerUoe && tileEntityCountUoe
+                && apiErrorsBeforeClear >= 5L && totalFailuresBeforeClear >= 5L
                 && clearCmdOk && totalFailuresAfterClear == 0L && unattributedAfterClear == 0L && evaluationsPreserved,
-            "teleportUoe=" + teleportUoe
-                + ", unloadWorldUoe=" + unloadWorldUoe
+            "unloadWorldUoe=" + unloadWorldUoe
                 + ", reloadUoe=" + reloadUoe
                 + ", reloadDataUoe=" + reloadDataUoe
                 + ", tickManagerUoe=" + tickManagerUoe
