@@ -144,6 +144,32 @@ class HaybaleApiCompatibilityTest {
         }
     }
 
+    @Test
+    void testGlobalTickDispatchBridgeRespectsThreadAndCompatibilityPolicy() {
+        final HaybaleCompatibilityConfig previous = HaybaleCompatibilityManager.getConfig();
+        try {
+            final java.util.List<Runnable> queued = new java.util.ArrayList<>();
+            final Runnable task = () -> { };
+
+            // Enabled: dispatches only when off global tick AND region ticking has started
+            HaybaleCompatibilityManager.setConfigForTesting(HaybaleCompatibilityConfig.defaults());
+            assertFalse(HaybaleCompatibilityManager.tryDispatchToGlobalTick(task, true, true, queued::add));
+            assertFalse(HaybaleCompatibilityManager.tryDispatchToGlobalTick(task, false, false, queued::add));
+            assertTrue(queued.isEmpty());
+
+            assertTrue(HaybaleCompatibilityManager.tryDispatchToGlobalTick(task, false, true, queued::add));
+            assertEquals(1, queued.size());
+            assertEquals(task, queued.get(0));
+
+            // Disabled: never dispatches off-global so strict Folia enforcement runs untouched
+            HaybaleCompatibilityManager.setConfigForTesting(HaybaleCompatibilityConfig.strictFallback());
+            assertFalse(HaybaleCompatibilityManager.tryDispatchToGlobalTick(task, false, true, queued::add));
+            assertEquals(1, queued.size());
+        } finally {
+            HaybaleCompatibilityManager.setConfigForTesting(previous);
+        }
+    }
+
     private static Server getBukkitServerField() throws Exception {
         final Field field = Bukkit.class.getDeclaredField("server");
         field.setAccessible(true);

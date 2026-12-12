@@ -74,6 +74,43 @@ public final class HaybaleCompatibilityManager {
     }
 
     /**
+     * Safely bridges fire-and-forget global-only world state mutations (such as time and weather
+     * setters called from player command/region threads by legacy plugins) onto the global tick
+     * thread when compatibility mode is enabled and region ticking has started.
+     * <p>
+     * Never weakens {@code RegionizedServer#ensureGlobalTickThread}: returns {@code false} when
+     * already on the global tick thread, when compatibility mode is disabled, or before region
+     * ticking has started so strict thread-ownership enforcement runs untouched.
+     */
+    public static boolean canDispatchToGlobalTick() {
+        return !io.papermc.paper.threadedregions.RegionizedServer.isGlobalTickThread()
+            && activeConfig.enabled()
+            && io.papermc.paper.threadedregions.TickRegions.hasStarted();
+    }
+
+    public static boolean tryDispatchToGlobalTick(final Runnable task) {
+        return tryDispatchToGlobalTick(
+            task,
+            io.papermc.paper.threadedregions.RegionizedServer.isGlobalTickThread(),
+            io.papermc.paper.threadedregions.TickRegions.hasStarted(),
+            runnable -> io.papermc.paper.threadedregions.RegionizedServer.getInstance().addTask(runnable)
+        );
+    }
+
+    static boolean tryDispatchToGlobalTick(
+        final Runnable task,
+        final boolean isGlobalTickThread,
+        final boolean tickRegionsStarted,
+        final java.util.function.Consumer<Runnable> globalTaskEnqueuer
+    ) {
+        if (isGlobalTickThread || !activeConfig.enabled() || !tickRegionsStarted) {
+            return false;
+        }
+        globalTaskEnqueuer.accept(task);
+        return true;
+    }
+
+    /**
      * Emits a concise post-enable startup compatibility summary line summarizing active policy,
      * evaluated plugin classifications, and any failures recorded during startup/enable.
      */

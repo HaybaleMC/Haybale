@@ -405,6 +405,51 @@ public final class HaybaleCompatTestPlugin extends JavaPlugin implements Listene
                 + ", clearCmdOk=" + clearCmdOk
                 + ", totalFailuresAfterClear=" + totalFailuresAfterClear
                 + ", evaluationsPreserved=" + evaluationsPreserved);
+
+        // T10C: Safe global-tick bridge for off-global World time & weather setters (e.g. EssentialsX /time & /weather)
+        final CompletableFuture<Boolean> regionDispatchFuture = new CompletableFuture<>();
+        final CompletableFuture<Boolean> negativeTimeRejectedFuture = new CompletableFuture<>();
+        Bukkit.getRegionScheduler().run(this, regionALoc, t -> {
+            boolean dispatchedCleanly = false;
+            try {
+                overworld.setTime(13000L);
+                overworld.setStorm(true);
+                overworld.setWeatherDuration(200);
+                dispatchedCleanly = true;
+            } catch (final Throwable unexpected) {
+                getLogger().warning("Unexpected exception in global-tick time/weather bridge: " + unexpected);
+            }
+            boolean negativeRejected = false;
+            try {
+                overworld.setFullTime(-1L);
+            } catch (final IllegalArgumentException expected) {
+                negativeRejected = true;
+            }
+            regionDispatchFuture.complete(dispatchedCleanly);
+            negativeTimeRejectedFuture.complete(negativeRejected);
+        });
+        final boolean dispatchedCleanly = regionDispatchFuture.get(15, TimeUnit.SECONDS);
+        final boolean negativeTimeRejected = negativeTimeRejectedFuture.get(15, TimeUnit.SECONDS);
+
+        final CompletableFuture<String> globalVerifyFuture = new CompletableFuture<>();
+        Bukkit.getGlobalRegionScheduler().runDelayed(this, t -> {
+            final long observedTime = overworld.getTime();
+            final boolean observedStorm = overworld.hasStorm();
+            final int observedDuration = overworld.getWeatherDuration();
+            overworld.setStorm(false);
+            overworld.setThundering(false);
+            final boolean ok = observedTime >= 13000L && observedTime <= 13060L
+                && observedStorm && observedDuration > 0;
+            globalVerifyFuture.complete((ok ? "OK|" : "BAD|")
+                + "time=" + observedTime + ", storm=" + observedStorm + ", duration=" + observedDuration);
+        }, 3L);
+        final String verifyResult = globalVerifyFuture.get(15, TimeUnit.SECONDS);
+        final boolean globalApplied = verifyResult.startsWith("OK|");
+        record("T10C_GLOBAL_TICK_TIME_AND_WEATHER_BRIDGE",
+            dispatchedCleanly && negativeTimeRejected && globalApplied,
+            "dispatchedCleanly=" + dispatchedCleanly
+                + ", negativeTimeRejected=" + negativeTimeRejected
+                + ", " + verifyResult);
     }
 
     private void record(final String testName, final boolean passed, final String detail) {

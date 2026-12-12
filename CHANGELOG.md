@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Global-Tick World Time & Weather Bridge (`HB-05`):** Added `HaybaleCompatibilityManager#canDispatchToGlobalTick()` / `tryDispatchToGlobalTick(...)` and isolated feature patch `0007-HB-05-Global-Tick-World-Time-and-Weather-Bridge.patch` so off-global calls to void `CraftWorld` time and weather setters (`setTime`, `setFullTime`, `setStorm`, `setThundering`, `setWeatherDuration`, `setThunderDuration`, `setClearWeatherDuration`) eagerly validate arguments and safely dispatch onto the global tick thread via `RegionizedServer#addTask` when `compatibility.enabled` is `true` and region ticking has started (zero overhead on the global tick path; strict `ensureGlobalTickThread` preserved when compatibility is disabled).
+- **Tests:** Added unit coverage in `HaybaleApiCompatibilityTest` (31 total unit tests in `HaybaleTestSuite`) and live multi-region check `T10C_GLOBAL_TICK_TIME_AND_WEATHER_BRIDGE` in `HaybaleCompatTestPlugin` (12 total live checks).
+
+### Fixed
+- **CI / Dependency Resolution:** Excluded `io.papermc` and `io.canvasmc` from `mavenCentral()` in `build.gradle.kts` so `paperclip` and `mache` resolve directly from `repo.papermc.io` without hitting Maven Central HTTP `429` rate limits on CI runners, and added retry backoff around Gradle steps in `.github/workflows/haybale-ci-release.yml`.
+
 ---
 
 ## [26.3-2] - 2026-12-12
