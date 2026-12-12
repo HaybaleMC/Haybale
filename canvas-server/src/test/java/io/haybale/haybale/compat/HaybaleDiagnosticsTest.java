@@ -50,9 +50,26 @@ class HaybaleDiagnosticsTest {
         assertNotNull(compat);
         assertNotNull(compat.getChild("plugins"));
         assertNotNull(compat.getChild("reload"));
+        final CommandNode<CommandSourceStack> clear = compat.getChild("clear");
+        assertNotNull(clear);
         final CommandNode<CommandSourceStack> inspect = compat.getChild("inspect");
         assertNotNull(inspect);
         assertNotNull(inspect.getChild("plugin"));
+
+        // Verify permission check for /haybale compatibility clear uses haybale.command.compatibility.clear
+        final CommandSourceStack allowedSource = Mockito.mock(CommandSourceStack.class);
+        Mockito.when(allowedSource.hasPermission(
+            net.minecraft.server.permissions.Permissions.COMMANDS_ADMIN,
+            "haybale.command.compatibility.clear"
+        )).thenReturn(true);
+        assertTrue(clear.canUse(allowedSource));
+
+        final CommandSourceStack deniedSource = Mockito.mock(CommandSourceStack.class);
+        Mockito.when(deniedSource.hasPermission(
+            net.minecraft.server.permissions.Permissions.COMMANDS_ADMIN,
+            "haybale.command.compatibility.clear"
+        )).thenReturn(false);
+        assertTrue(!clear.canUse(deniedSource));
     }
 
     @Test
@@ -185,5 +202,85 @@ class HaybaleDiagnosticsTest {
         assertTrue(errMsg.contains("Failed to reload config/haybale.yml"), errMsg);
         assertEquals(HaybaleCompatibilityConfig.LegacySyncSchedulerMode.REJECT,
             HaybaleCompatibilityManager.getConfig().legacySyncSchedulerMode());
+    }
+
+    @Test
+    void testUnsupportedApiAttributionRespectsConfigAndPreservesException() throws Exception {
+        final HaybaleCompatibilityRegistry registry = HaybaleCompatibilityManager.getRegistry();
+        assertEquals(0L, registry.unattributedUnsupportedApiErrors());
+
+        HaybaleFailureAttribution.recordUnsupportedApi("CraftServer#unloadWorld", "Unsupported in region threading");
+        assertEquals(1L, registry.unattributedUnsupportedApiErrors());
+
+        // Real CraftServerTickManager stub MUST still throw UnsupportedOperationException AND record telemetry
+        final Class<?> tickManagerClass = Class.forName("org.bukkit.craftbukkit.CraftServerTickManager");
+        final var ctor = tickManagerClass.getDeclaredConstructor(net.minecraft.server.ServerTickRateManager.class);
+        ctor.setAccessible(true);
+        final org.bukkit.ServerTickManager tickManager = (org.bukkit.ServerTickManager) ctor.newInstance((Object) null);
+        assertThrows(UnsupportedOperationException.class, tickManager::isFrozen);
+        assertThrows(UnsupportedOperationException.class, tickManager::getTickRate);
+        assertEquals(3L, registry.unattributedUnsupportedApiErrors());
+
+        final PlainTextComponentSerializer plain = PlainTextComponentSerializer.plainText();
+        final String diagnostics = plain.serialize(
+            DiagnosticsSubCommand.buildDiagnosticsComponent(HaybaleCompatibilityManager.getConfig(), registry)
+        );
+        assertTrue(diagnostics.contains("unsupportedApi=3"), diagnostics);
+
+        // When recordRuntimeFailures is disabled, telemetry becomes a no-op while exceptions remain untouched
+        HaybaleCompatibilityManager.setConfigForTesting(new HaybaleCompatibilityConfig(
+            true,
+            HaybaleCompatibilityConfig.PluginLoadingMode.STRICT,
+            Set.of(),
+            Set.of(),
+            true,
+            true,
+            HaybaleCompatibilityConfig.LegacySyncSchedulerMode.REJECT,
+            Set.of(),
+            false,
+            10
+        ));
+        assertThrows(UnsupportedOperationException.class, tickManager::isRunningNormally);
+        assertEquals(3L, registry.unattributedUnsupportedApiErrors());
+    }
+
+    @Test
+    void testStartupSummaryFormattingAndCompatibilityClearResetsOnlyFailureCounters() {
+        final HaybaleCompatibilityConfig config = HaybaleCompatibilityConfig.defaults();
+        final HaybaleCompatibilityRegistry registry = new HaybaleCompatibilityRegistry();
+
+        registry.recordEvaluation("FoliaPlugin", "FoliaPlugin v1.0", "1.0", true,
+            new PluginCompatibilityDecision(true, PluginCompatibilityStatus.DECLARED_FOLIA_SUPPORTED, "declared", false));
+        registry.recordEvaluation("LegacyPlugin", "LegacyPlugin v2.0", "2.0", false,
+            new PluginCompatibilityDecision(true, PluginCompatibilityStatus.EXPERIMENTAL_APPROVED, "allowed", true));
+        registry.recordRuntimeFailure("LegacyPlugin", HaybaleCompatibilityRegistry.FailureCategory.UNSUPPORTED_API, "CraftEntity#teleport", config);
+        registry.recordRuntimeFailure("LegacyPlugin", HaybaleCompatibilityRegistry.FailureCategory.THREAD_VIOLATION, "off-region", config);
+        registry.recordUnattributedThreadViolation(config);
+        registry.recordUnattributedUnsupportedApi(config);
+
+        final String startupSummary = HaybaleCompatibilityManager.formatStartupSummary(config, registry);
+        assertTrue(startupSummary.contains("mode=ENABLED"), startupSummary);
+        assertTrue(startupSummary.contains("pluginLoading=ALLOW_UNMARKED"), startupSummary);
+        assertTrue(startupSummary.contains("evaluated=2"), startupSummary);
+        assertTrue(startupSummary.contains("declared=1"), startupSummary);
+        assertTrue(startupSummary.contains("experimental=1"), startupSummary);
+        assertTrue(startupSummary.contains("startupFailures=4"), startupSummary);
+
+        final PlainTextComponentSerializer plain = PlainTextComponentSerializer.plainText();
+        final String clearMsg = plain.serialize(CompatibilitySubCommand.executeClearComponent(registry));
+        assertTrue(clearMsg.contains("Cleared 4 recorded runtime failure(s)"), clearMsg);
+        assertTrue(clearMsg.contains("across 2 evaluated plugin(s)"), clearMsg);
+
+        // Failure counters & samples cleared, while evaluated plugin records remain intact
+        assertEquals(0L, registry.totalPluginFailures());
+        assertEquals(0L, registry.unattributedThreadViolations());
+        assertEquals(0L, registry.unattributedUnsupportedApiErrors());
+        assertEquals(2, registry.getAllRecords().size());
+        final HaybaleCompatibilityRegistry.PluginRecord legacyRecord = registry.getRecord("LegacyPlugin").orElseThrow();
+        assertEquals(PluginCompatibilityStatus.EXPERIMENTAL_APPROVED, legacyRecord.status());
+        assertEquals(0L, legacyRecord.totalFailures());
+        assertEquals(0L, legacyRecord.unsupportedApiErrors());
+        assertEquals(0L, legacyRecord.threadViolations());
+        assertTrue(legacyRecord.recentSamples().isEmpty());
     }
 }

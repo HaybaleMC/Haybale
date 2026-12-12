@@ -46,6 +46,37 @@ public final class HaybaleFailureAttribution {
         }
     }
 
+    /**
+     * Invoked strictly on the failure path of Folia/Canvas {@link UnsupportedOperationException}
+     * APIs immediately before throwing. Never suppresses or alters the exception and adds zero
+     * overhead to supported execution paths.
+     */
+    public static void recordUnsupportedApi(final String apiName, final @Nullable String reason) {
+        try {
+            final HaybaleCompatibilityConfig config = HaybaleCompatibilityManager.getConfig();
+            if (!config.recordRuntimeFailures()) {
+                return;
+            }
+            final HaybaleCompatibilityRegistry registry = HaybaleCompatibilityManager.getRegistry();
+            final Optional<String> pluginName = findCallingPluginName();
+            if (pluginName.isPresent()) {
+                final String detail = reason != null && !reason.isBlank()
+                    ? apiName + ": " + reason
+                    : apiName;
+                registry.recordRuntimeFailure(
+                    pluginName.get(),
+                    HaybaleCompatibilityRegistry.FailureCategory.UNSUPPORTED_API,
+                    detail,
+                    config
+                );
+            } else {
+                registry.recordUnattributedUnsupportedApi(config);
+            }
+        } catch (final Throwable ignored) {
+            // Telemetry must never mask or alter the underlying UnsupportedOperationException.
+        }
+    }
+
     public static void recordEventFailure(final Plugin plugin, final String eventName, final Throwable thrown) {
         try {
             final HaybaleCompatibilityConfig config = HaybaleCompatibilityManager.getConfig();

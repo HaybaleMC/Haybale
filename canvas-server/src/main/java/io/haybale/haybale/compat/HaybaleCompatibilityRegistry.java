@@ -149,10 +149,22 @@ public final class HaybaleCompatibilityRegistry {
                 }
             }
         }
+
+        long resetFailures() {
+            final long cleared = this.totalFailures.getAndSet(0L);
+            this.threadViolations.set(0L);
+            this.schedulerErrors.set(0L);
+            this.unsupportedApiErrors.set(0L);
+            this.eventFailures.set(0L);
+            this.recentSamples.clear();
+            this.sampleCount.set(0);
+            return cleared;
+        }
     }
 
     private final ConcurrentHashMap<String, PluginRecord> records = new ConcurrentHashMap<>();
     private final AtomicLong unattributedThreadViolations = new AtomicLong();
+    private final AtomicLong unattributedUnsupportedApiErrors = new AtomicLong();
 
     public PluginRecord recordEvaluation(
         final String name,
@@ -213,6 +225,17 @@ public final class HaybaleCompatibilityRegistry {
         return this.unattributedThreadViolations.get();
     }
 
+    public void recordUnattributedUnsupportedApi(final HaybaleCompatibilityConfig config) {
+        if (!config.recordRuntimeFailures()) {
+            return;
+        }
+        this.unattributedUnsupportedApiErrors.incrementAndGet();
+    }
+
+    public long unattributedUnsupportedApiErrors() {
+        return this.unattributedUnsupportedApiErrors.get();
+    }
+
     public long countByStatus(final PluginCompatibilityStatus status) {
         long count = 0L;
         for (final PluginRecord record : this.records.values()) {
@@ -231,8 +254,24 @@ public final class HaybaleCompatibilityRegistry {
         return total;
     }
 
+    /**
+     * Resets all recorded runtime failure counters and samples across every evaluated plugin
+     * and unattributed counter while preserving plugin compatibility evaluations.
+     *
+     * @return total number of recorded failure events cleared
+     */
+    public long resetFailures() {
+        long cleared = this.unattributedThreadViolations.getAndSet(0L)
+            + this.unattributedUnsupportedApiErrors.getAndSet(0L);
+        for (final PluginRecord record : this.records.values()) {
+            cleared += record.resetFailures();
+        }
+        return cleared;
+    }
+
     public void clear() {
         this.records.clear();
         this.unattributedThreadViolations.set(0L);
+        this.unattributedUnsupportedApiErrors.set(0L);
     }
 }

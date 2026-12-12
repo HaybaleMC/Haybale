@@ -58,7 +58,7 @@ public final class DiagnosticsSubCommand implements HaybaleSubCommand {
     ) {
         long threadViolations = registry.unattributedThreadViolations();
         long schedulerErrors = 0L;
-        long unsupportedApi = 0L;
+        long unsupportedApi = registry.unattributedUnsupportedApiErrors();
         long eventFailures = 0L;
 
         for (final HaybaleCompatibilityRegistry.PluginRecord record : registry.getAllRecords()) {

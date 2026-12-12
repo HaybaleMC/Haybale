@@ -26,6 +26,7 @@ import org.jspecify.annotations.NullMarked;
  *   <li>{@code /haybale compatibility plugins}</li>
  *   <li>{@code /haybale compatibility inspect <plugin>}</li>
  *   <li>{@code /haybale compatibility reload}</li>
+ *   <li>{@code /haybale compatibility clear}</li>
  * </ul>
  */
 @NullMarked
@@ -93,7 +94,25 @@ public final class CompatibilitySubCommand implements HaybaleSubCommand {
                 .executes(cmdContext -> {
                     cmdContext.getSource().getBukkitSender().sendMessage(executeReloadComponent());
                     return Command.SINGLE_SUCCESS;
+                }))
+            .then(LiteralArgumentBuilder.<CommandSourceStack>literal("clear")
+                .requires(HaybaleCommands.permission("compatibility.clear"))
+                .executes(cmdContext -> {
+                    cmdContext.getSource().getBukkitSender().sendMessage(
+                        executeClearComponent(HaybaleCompatibilityManager.getRegistry())
+                    );
+                    return Command.SINGLE_SUCCESS;
                 }));
+    }
+
+    public static Component executeClearComponent(final HaybaleCompatibilityRegistry registry) {
+        final long cleared = registry.resetFailures();
+        return Component.text()
+            .append(Component.text("[Haybale] ", HEADER, TextDecoration.BOLD))
+            .append(Component.text("Cleared " + cleared + " recorded runtime failure(s) ", GREEN))
+            .append(Component.text("across " + registry.getAllRecords().size() + " evaluated plugin(s). ", INFORMATION))
+            .append(Component.text("Plugin evaluations and active policy were preserved.", MUTED))
+            .build();
     }
 
     public static Component executeReloadComponent() {
@@ -155,7 +174,11 @@ public final class CompatibilitySubCommand implements HaybaleSubCommand {
 
         builder.append(Component.text(" Runtime Failures: ", PRIMARY))
             .append(Component.text(String.valueOf(registry.totalPluginFailures()), registry.totalPluginFailures() == 0 ? GREEN : RED))
-            .append(Component.text(" (unattributed thread violations: " + registry.unattributedThreadViolations() + ")", MUTED));
+            .append(Component.text(
+                " (unattributed thread violations: " + registry.unattributedThreadViolations()
+                    + ", unsupported API: " + registry.unattributedUnsupportedApiErrors() + ")",
+                MUTED
+            ));
 
         return builder.build();
     }

@@ -74,6 +74,14 @@ if (Test-Path $resultsFile) {
     $lines = Get-Content $resultsFile
     $lines | ForEach-Object { Write-Host $_ }
     $failures = $lines | Where-Object { $_ -match "=FAIL" }
+    $startupSummaryFound = Select-String -Path $stdoutLog -Pattern "Startup compatibility summary: mode=ENABLED, pluginLoading=EXPERIMENTAL, evaluated=2" -Quiet
+    Write-Host "=== STARTUP COMPATIBILITY SUMMARY LOGGED: $startupSummaryFound ==="
+    if (-not $startupSummaryFound) {
+        Write-Host "=== LAST 60 STDOUT LINES ==="
+        Get-Content $stdoutLog -Tail 60
+        Write-Error "[HB-07] Missing post-enable startup compatibility summary log line!"
+        exit 1
+    }
     if ($failures.Count -gt 0 -or $proc.ExitCode -ne 0) {
         Write-Host "=== LAST 60 STDOUT LINES ==="
         Get-Content $stdoutLog -Tail 60

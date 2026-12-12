@@ -217,6 +217,18 @@ public final class HaybaleCompatTestPlugin extends JavaPlugin implements Listene
         ), null);
         final boolean entityInB = entityInBFuture.get(15, TimeUnit.SECONDS);
 
+        // Exercise CraftEntity#teleport UnsupportedOperationException attribution before removing the stand
+        final CompletableFuture<Boolean> syncTeleportBlocked = new CompletableFuture<>();
+        stand.getScheduler().run(this, t -> {
+            try {
+                stand.teleport(regionALoc);
+                syncTeleportBlocked.complete(false);
+            } catch (final UnsupportedOperationException expected) {
+                syncTeleportBlocked.complete(true);
+            }
+        }, null);
+        final boolean teleportUoe = syncTeleportBlocked.get(15, TimeUnit.SECONDS);
+
         final CountDownLatch retiredLatch = new CountDownLatch(1);
         stand.getScheduler().runDelayed(this, t -> {}, retiredLatch::countDown, 100L);
         stand.getScheduler().run(this, t -> stand.remove(), null);
@@ -326,6 +338,73 @@ public final class HaybaleCompatTestPlugin extends JavaPlugin implements Listene
         record("T10_PAPER_API_AND_HAYBALE_COMMANDS",
             tpsOk && metaOk && permAdded && permExpired && cmdsOk,
             "tpsOk=" + tpsOk + ", metaOk=" + metaOk + ", permAdded=" + permAdded + ", permExpired=" + permExpired + ", cmdsOk=" + cmdsOk);
+
+        // T10B: UNSUPPORTED_API attribution on Folia/Canvas UOE paths + /haybale compatibility clear
+        boolean unloadWorldUoe = false;
+        try {
+            Bukkit.unloadWorld(overworld, false);
+        } catch (final UnsupportedOperationException expected) {
+            unloadWorldUoe = true;
+        }
+        boolean reloadUoe = false;
+        try {
+            Bukkit.reload();
+        } catch (final UnsupportedOperationException expected) {
+            reloadUoe = true;
+        }
+        boolean reloadDataUoe = false;
+        try {
+            Bukkit.reloadData();
+        } catch (final UnsupportedOperationException expected) {
+            reloadDataUoe = true;
+        }
+        boolean tickManagerUoe = false;
+        try {
+            Bukkit.getServerTickManager().isFrozen();
+        } catch (final UnsupportedOperationException expected) {
+            tickManagerUoe = true;
+        }
+        boolean tileEntityCountUoe = false;
+        try {
+            overworld.getTickableTileEntityCount();
+        } catch (final UnsupportedOperationException expected) {
+            tileEntityCountUoe = true;
+        }
+
+        final HaybaleCompatibilityRegistry registry = HaybaleCompatibilityManager.getRegistry();
+        final long apiErrorsBeforeClear = registry.getRecord("HaybaleCompatTest")
+            .map(HaybaleCompatibilityRegistry.PluginRecord::unsupportedApiErrors).orElse(0L);
+        final long totalFailuresBeforeClear = registry.totalPluginFailures();
+
+        final CompletableFuture<Boolean> clearCmdFuture = new CompletableFuture<>();
+        Bukkit.getGlobalRegionScheduler().run(this, t -> {
+            clearCmdFuture.complete(Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "haybale compatibility clear"));
+        });
+        final boolean clearCmdOk = clearCmdFuture.get(15, TimeUnit.SECONDS);
+
+        final long totalFailuresAfterClear = registry.totalPluginFailures();
+        final long unattributedAfterClear = registry.unattributedThreadViolations() + registry.unattributedUnsupportedApiErrors();
+        final boolean evaluationsPreserved = registry.getRecord("HaybaleCompatTest")
+            .map(r -> r.status() == PluginCompatibilityStatus.DECLARED_FOLIA_SUPPORTED && r.totalFailures() == 0L && r.recentSamples().isEmpty())
+            .orElse(false)
+            && registry.getRecord("HaybaleLegacyTest")
+            .map(r -> r.status() == PluginCompatibilityStatus.EXPERIMENTAL_APPROVED)
+            .orElse(false);
+
+        record("T10B_UNSUPPORTED_API_ATTRIBUTION_AND_CLEAR",
+            teleportUoe && unloadWorldUoe && reloadUoe && reloadDataUoe && tickManagerUoe && tileEntityCountUoe
+                && apiErrorsBeforeClear >= 6L && totalFailuresBeforeClear >= 6L
+                && clearCmdOk && totalFailuresAfterClear == 0L && unattributedAfterClear == 0L && evaluationsPreserved,
+            "teleportUoe=" + teleportUoe
+                + ", unloadWorldUoe=" + unloadWorldUoe
+                + ", reloadUoe=" + reloadUoe
+                + ", reloadDataUoe=" + reloadDataUoe
+                + ", tickManagerUoe=" + tickManagerUoe
+                + ", tileEntityCountUoe=" + tileEntityCountUoe
+                + ", apiErrorsBeforeClear=" + apiErrorsBeforeClear
+                + ", clearCmdOk=" + clearCmdOk
+                + ", totalFailuresAfterClear=" + totalFailuresAfterClear
+                + ", evaluationsPreserved=" + evaluationsPreserved);
     }
 
     private void record(final String testName, final boolean passed, final String detail) {

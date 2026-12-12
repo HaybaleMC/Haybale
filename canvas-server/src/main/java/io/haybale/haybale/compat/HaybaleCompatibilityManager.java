@@ -74,6 +74,40 @@ public final class HaybaleCompatibilityManager {
     }
 
     /**
+     * Emits a concise post-enable startup compatibility summary line summarizing active policy,
+     * evaluated plugin classifications, and any failures recorded during startup/enable.
+     */
+    public static void logStartupSummary() {
+        LOGGER.info(formatStartupSummary(activeConfig, REGISTRY));
+    }
+
+    public static String formatStartupSummary(
+        final HaybaleCompatibilityConfig config,
+        final HaybaleCompatibilityRegistry registry
+    ) {
+        final long declared = registry.countByStatus(PluginCompatibilityStatus.DECLARED_FOLIA_SUPPORTED);
+        final long verified = registry.countByStatus(PluginCompatibilityStatus.VERIFIED_COMPATIBLE);
+        final long experimental = registry.countByStatus(PluginCompatibilityStatus.EXPERIMENTAL_APPROVED);
+        final long incompatible = registry.countByStatus(PluginCompatibilityStatus.KNOWN_INCOMPATIBLE);
+        final long rejected = registry.countByStatus(PluginCompatibilityStatus.REJECTED_UNMARKED);
+        final long evaluated = registry.getAllRecords().size();
+        final long startupFailures = registry.totalPluginFailures()
+            + registry.unattributedThreadViolations()
+            + registry.unattributedUnsupportedApiErrors();
+
+        return "Startup compatibility summary: mode=" + (config.enabled() ? "ENABLED" : "DISABLED")
+            + ", pluginLoading=" + config.pluginLoadingMode()
+            + ", evaluated=" + evaluated
+            + " (declared=" + declared
+            + ", verified=" + verified
+            + ", experimental=" + experimental
+            + ", incompatible=" + incompatible
+            + ", rejected=" + rejected + ")"
+            + ", startupFailures=" + startupFailures
+            + "; run '/haybale compatibility' for details.";
+    }
+
+    /**
      * Package-private test helper for deterministic unit test isolation.
      */
     static synchronized void setConfigForTesting(final HaybaleCompatibilityConfig config) {
