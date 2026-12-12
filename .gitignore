@@ -20,3 +20,33 @@ build
 
 /*-debug/
 /*-plugin/
+!/haybale-compat-test-plugin/
+!/haybale-legacy-test-plugin/
+!/haybale-benchmark-plugin/
+
+# Keep repository clean of AI/assistant files, local scratch, IDE, OS, and release artifacts
+.agent/
+.claude/
+.cursor/
+.gemini/
+.windsurf/
+.codex/
+.aider*
+CLAUDE.md
+AGENTS.md
+
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.hprof
+hs_err_pid*.log
+.env
+.env.*
+
+/release/
+/dist/
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
