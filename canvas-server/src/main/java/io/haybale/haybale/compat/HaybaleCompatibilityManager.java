@@ -1,0 +1,83 @@
+package io.haybale.haybale.compat;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import org.jspecify.annotations.NullMarked;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Central lifecycle coordinator for Haybale compatibility configuration and runtime telemetry.
+ * <p>
+ * Initialized during early server startup before {@code PluginInitializerManager.load(options)}.
+ */
+@NullMarked
+public final class HaybaleCompatibilityManager {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger("Haybale-Compat");
+
+    private static volatile HaybaleCompatibilityConfig activeConfig = HaybaleCompatibilityConfig.defaults();
+    private static volatile Path activeConfigPath = HaybaleCompatibilityConfig.DEFAULT_PATH;
+    private static volatile boolean initialized = false;
+    private static final HaybaleCompatibilityRegistry REGISTRY = new HaybaleCompatibilityRegistry();
+
+    private HaybaleCompatibilityManager() {
+    }
+
+    public static synchronized HaybaleCompatibilityConfig init() {
+        return init(HaybaleCompatibilityConfig.DEFAULT_PATH);
+    }
+
+    public static synchronized HaybaleCompatibilityConfig init(final Path configPath) {
+        activeConfigPath = configPath;
+        try {
+            activeConfig = HaybaleCompatibilityConfig.loadOrCreate(configPath);
+            initialized = true;
+            LOGGER.info(
+                "Loaded Haybale compatibility policy (enabled={}, pluginLoadingMode={}, approvedUnmarked={}, blocked={}, legacyAsyncBridge={}, legacySyncMode={})",
+                activeConfig.enabled(),
+                activeConfig.pluginLoadingMode(),
+                activeConfig.approvedUnmarkedPlugins().size(),
+                activeConfig.blockedPlugins().size(),
+                activeConfig.legacyAsyncSchedulerBridge(),
+                activeConfig.legacySyncSchedulerMode()
+            );
+        } catch (final IOException | IllegalArgumentException | org.yaml.snakeyaml.error.YAMLException ex) {
+            LOGGER.error(
+                "Failed to load Haybale compatibility config from {}. Falling back to strict safe defaults until fixed.",
+                configPath.toAbsolutePath().normalize(),
+                ex
+            );
+            activeConfig = HaybaleCompatibilityConfig.strictFallback();
+            initialized = true;
+        }
+        return activeConfig;
+    }
+
+    public static synchronized HaybaleCompatibilityConfig reload() throws IOException {
+        final HaybaleCompatibilityConfig loaded = HaybaleCompatibilityConfig.loadOrCreate(activeConfigPath);
+        activeConfig = loaded;
+        initialized = true;
+        return loaded;
+    }
+
+    public static HaybaleCompatibilityConfig getConfig() {
+        return activeConfig;
+    }
+
+    public static HaybaleCompatibilityRegistry getRegistry() {
+        return REGISTRY;
+    }
+
+    public static boolean isInitialized() {
+        return initialized;
+    }
+
+    /**
+     * Package-private test helper for deterministic unit test isolation.
+     */
+    static synchronized void setConfigForTesting(final HaybaleCompatibilityConfig config) {
+        activeConfig = config;
+        initialized = true;
+    }
+}

@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: realpeyaj <princejohnguadz271@gmail.com>
+Date: Fri, 11 Dec 2026 12:19:11 +0800
+Subject: [PATCH] HB-02 Compatibility Framework and Policy
+
+Problem: PluginInitializerManager.load(options) runs before Bootstrap.bootStrap() and Canvas GlobalConfiguration.init(), so compatibility policy must initialize before plugin discovery without touching Minecraft registries.
+
+Implementation: Call HaybaleCompatibilityManager.init() in net.minecraft.server.Main immediately before PluginInitializerManager.load(options).
+
+Tests: io.haybale.haybale.compat.HaybaleCompatibilityPolicyTest
+Upstream-Ownership: Haybale-owned (isolated feature patch on top of Canvas)
+
+diff --git a/net/minecraft/server/Main.java b/net/minecraft/server/Main.java
+index b55292aec9127292083d09cc038a9a6f238c3fc4..4f5eba07302ec9bd54c6fa777365ec0704bff397 100644
+--- a/net/minecraft/server/Main.java
++++ b/net/minecraft/server/Main.java
+@@ -123,6 +123,7 @@ public class Main {
+                 JvmProfiler.INSTANCE.start(Environment.SERVER);
+             }
+ 
++            io.haybale.haybale.compat.HaybaleCompatibilityManager.init(); // Haybale - HB-02 - load compatibility policy before plugin discovery
+             io.papermc.paper.plugin.PluginInitializerManager.load(options); // Paper
+             Bootstrap.bootStrap();
+             Bootstrap.validate();

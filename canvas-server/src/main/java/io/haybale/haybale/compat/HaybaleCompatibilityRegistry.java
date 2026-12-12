@@ -1,0 +1,238 @@
+package io.haybale.haybale.compat;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Thread-safe registry tracking plugin compatibility classifications and bounded runtime failure telemetry.
+ * Safe for concurrent reads and writes from region tick threads, the global tick thread, and async threads.
+ */
+@NullMarked
+public final class HaybaleCompatibilityRegistry {
+
+    public enum FailureCategory {
+        THREAD_VIOLATION,
+        SCHEDULER_UNSUPPORTED,
+        UNSUPPORTED_API,
+        EVENT_FAILURE,
+        OTHER
+    }
+
+    public record FailureSample(
+        Instant timestamp,
+        FailureCategory category,
+        String threadName,
+        String message
+    ) {
+    }
+
+    public static final class PluginRecord {
+        private final String normalizedName;
+        private final String name;
+        private final String displayName;
+        private final String version;
+        private final boolean declaredFoliaSupported;
+        private final PluginCompatibilityStatus status;
+        private final String decisionReason;
+        private final boolean allowedToLoad;
+
+        private final AtomicLong totalFailures = new AtomicLong();
+        private final AtomicLong threadViolations = new AtomicLong();
+        private final AtomicLong schedulerErrors = new AtomicLong();
+        private final AtomicLong unsupportedApiErrors = new AtomicLong();
+        private final AtomicLong eventFailures = new AtomicLong();
+
+        private final ConcurrentLinkedDeque<FailureSample> recentSamples = new ConcurrentLinkedDeque<>();
+        private final AtomicInteger sampleCount = new AtomicInteger();
+
+        private PluginRecord(
+            final String name,
+            final String displayName,
+            final String version,
+            final boolean declaredFoliaSupported,
+            final PluginCompatibilityDecision decision
+        ) {
+            this.normalizedName = HaybaleCompatibilityConfig.normalizePluginName(name);
+            this.name = name;
+            this.displayName = displayName;
+            this.version = version;
+            this.declaredFoliaSupported = declaredFoliaSupported;
+            this.status = decision.status();
+            this.decisionReason = decision.reason();
+            this.allowedToLoad = decision.allowed();
+        }
+
+        public String normalizedName() {
+            return this.normalizedName;
+        }
+
+        public String name() {
+            return this.name;
+        }
+
+        public String displayName() {
+            return this.displayName;
+        }
+
+        public String version() {
+            return this.version;
+        }
+
+        public boolean declaredFoliaSupported() {
+            return this.declaredFoliaSupported;
+        }
+
+        public PluginCompatibilityStatus status() {
+            return this.status;
+        }
+
+        public String decisionReason() {
+            return this.decisionReason;
+        }
+
+        public boolean allowedToLoad() {
+            return this.allowedToLoad;
+        }
+
+        public long totalFailures() {
+            return this.totalFailures.get();
+        }
+
+        public long threadViolations() {
+            return this.threadViolations.get();
+        }
+
+        public long schedulerErrors() {
+            return this.schedulerErrors.get();
+        }
+
+        public long unsupportedApiErrors() {
+            return this.unsupportedApiErrors.get();
+        }
+
+        public long eventFailures() {
+            return this.eventFailures.get();
+        }
+
+        public List<FailureSample> recentSamples() {
+            return List.copyOf(this.recentSamples);
+        }
+
+        void recordFailure(final FailureCategory category, final String threadName, final String message, final int maxSamples) {
+            this.totalFailures.incrementAndGet();
+            switch (category) {
+                case THREAD_VIOLATION -> this.threadViolations.incrementAndGet();
+                case SCHEDULER_UNSUPPORTED -> this.schedulerErrors.incrementAndGet();
+                case UNSUPPORTED_API -> this.unsupportedApiErrors.incrementAndGet();
+                case EVENT_FAILURE -> this.eventFailures.incrementAndGet();
+                case OTHER -> { }
+            }
+
+            if (maxSamples <= 0) {
+                return;
+            }
+            this.recentSamples.addLast(new FailureSample(Instant.now(), category, threadName, message));
+            if (this.sampleCount.incrementAndGet() > maxSamples) {
+                if (this.recentSamples.pollFirst() != null) {
+                    this.sampleCount.decrementAndGet();
+                }
+            }
+        }
+    }
+
+    private final ConcurrentHashMap<String, PluginRecord> records = new ConcurrentHashMap<>();
+    private final AtomicLong unattributedThreadViolations = new AtomicLong();
+
+    public PluginRecord recordEvaluation(
+        final String name,
+        final String displayName,
+        final String version,
+        final boolean declaredFoliaSupported,
+        final PluginCompatibilityDecision decision
+    ) {
+        Objects.requireNonNull(name, "name");
+        Objects.requireNonNull(displayName, "displayName");
+        Objects.requireNonNull(version, "version");
+        Objects.requireNonNull(decision, "decision");
+
+        final PluginRecord record = new PluginRecord(name, displayName, version, declaredFoliaSupported, decision);
+        this.records.put(record.normalizedName(), record);
+        return record;
+    }
+
+    public void recordRuntimeFailure(
+        final String pluginName,
+        final FailureCategory category,
+        final @Nullable String message,
+        final HaybaleCompatibilityConfig config
+    ) {
+        if (!config.recordRuntimeFailures()) {
+            return;
+        }
+        final PluginRecord record = this.records.get(HaybaleCompatibilityConfig.normalizePluginName(pluginName));
+        if (record == null) {
+            return;
+        }
+        record.recordFailure(
+            category,
+            Thread.currentThread().getName(),
+            message != null ? message : "(no message)",
+            config.maxFailureSamplesPerPlugin()
+        );
+    }
+
+    public Optional<PluginRecord> getRecord(final String pluginName) {
+        return Optional.ofNullable(this.records.get(HaybaleCompatibilityConfig.normalizePluginName(pluginName)));
+    }
+
+    public Collection<PluginRecord> getAllRecords() {
+        final List<PluginRecord> copy = new ArrayList<>(this.records.values());
+        copy.sort((a, b) -> a.name().compareToIgnoreCase(b.name()));
+        return Collections.unmodifiableList(copy);
+    }
+
+    public void recordUnattributedThreadViolation(final HaybaleCompatibilityConfig config) {
+        if (!config.recordRuntimeFailures()) {
+            return;
+        }
+        this.unattributedThreadViolations.incrementAndGet();
+    }
+
+    public long unattributedThreadViolations() {
+        return this.unattributedThreadViolations.get();
+    }
+
+    public long countByStatus(final PluginCompatibilityStatus status) {
+        long count = 0L;
+        for (final PluginRecord record : this.records.values()) {
+            if (record.status() == status) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    public long totalPluginFailures() {
+        long total = 0L;
+        for (final PluginRecord record : this.records.values()) {
+            total += record.totalFailures();
+        }
+        return total;
+    }
+
+    public void clear() {
+        this.records.clear();
+        this.unattributedThreadViolations.set(0L);
+    }
+}
