@@ -1,0 +1,162 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: realpeyaj <princejohnguadz271@gmail.com>
+Date: Fri, 11 Dec 2026 12:40:05 +0800
+Subject: [PATCH] HB-05 Paper and Bukkit API Compatibility Improvements
+
+Problem: MetadataStoreBase accessed WeakHashMap without synchronization in getMetadata/invalidateAll/removeAll (multi-region race condition), and PermissibleBase used deprecated BukkitScheduler#scheduleSyncDelayedTask for timed attachments plus mutated a plain HashMap during recalculatePermissions while concurrent threads read it.
+
+Implementation: Synchronize WeakHashMap access in MetadataStoreBase; publish PermissibleBase permissions atomically via volatile map snapshot; route timed PermissionAttachment removal through Entity#getScheduler() for entities and GlobalRegionScheduler for non-entities.
+
+Tests: io.haybale.haybale.compat.HaybaleApiCompatibilityTest, :canvas-api:test
+Upstream-Ownership: Haybale-owned (isolated feature patch on top of Canvas)
+
+diff --git a/src/main/java/org/bukkit/metadata/MetadataStoreBase.java b/src/main/java/org/bukkit/metadata/MetadataStoreBase.java
+index b39ed62bec45f7671a268d51bc34a0269e360533..d96c78860f6620d87e7a079a2b72acb0f3a03f01 100644
+--- a/src/main/java/org/bukkit/metadata/MetadataStoreBase.java
++++ b/src/main/java/org/bukkit/metadata/MetadataStoreBase.java
+@@ -74,8 +74,12 @@ public abstract class MetadataStoreBase<T> {
+         String key = disambiguate(subject, metadataKey);
+         Map<Plugin, MetadataValue> entry = metadataMap.get(key);
+         if (entry != null) {
+-            Collection<MetadataValue> values = entry.values();
+-            return Collections.unmodifiableList(new ArrayList<MetadataValue>(values));
++            // Haybale start - HB-05 - synchronize WeakHashMap reads under multi-region threading
++            synchronized (entry) {
++                Collection<MetadataValue> values = entry.values();
++                return Collections.unmodifiableList(new ArrayList<MetadataValue>(values));
++            }
++            // Haybale end - HB-05
+         } else {
+             return Collections.emptyList();
+         }
+@@ -132,9 +136,15 @@ public abstract class MetadataStoreBase<T> {
+     public void invalidateAll(@NotNull Plugin owningPlugin) { // Paper
+         Preconditions.checkArgument(owningPlugin != null, "Plugin cannot be null");
+         for (Map<Plugin, MetadataValue> values : metadataMap.values()) {
+-            if (values.containsKey(owningPlugin)) {
+-                values.get(owningPlugin).invalidate();
++            // Haybale start - HB-05 - synchronize WeakHashMap access and avoid check-then-act NPE
++            final MetadataValue value;
++            synchronized (values) {
++                value = values.get(owningPlugin);
++            }
++            if (value != null) {
++                value.invalidate();
+             }
++            // Haybale end - HB-05
+         }
+     }
+ 
+@@ -149,12 +159,16 @@ public abstract class MetadataStoreBase<T> {
+         Preconditions.checkNotNull(owningPlugin, "Plugin cannot be null");
+         for (Iterator<Map<Plugin, MetadataValue>> iterator = metadataMap.values().iterator(); iterator.hasNext(); ) {
+             Map<Plugin, MetadataValue> values = iterator.next();
+-            if (values.containsKey(owningPlugin)) {
++            // Haybale start - HB-05 - synchronize WeakHashMap mutation under multi-region threading
++            boolean empty;
++            synchronized (values) {
+                 values.remove(owningPlugin);
++                empty = values.isEmpty();
+             }
+-            if (values.isEmpty()) {
++            if (empty) {
+                 iterator.remove();
+             }
++            // Haybale end - HB-05
+         }
+     }
+ 
+diff --git a/src/main/java/org/bukkit/permissions/PermissibleBase.java b/src/main/java/org/bukkit/permissions/PermissibleBase.java
+index 75b77cc4fe189b4b6baa1af3663dc492e992a266..77830e9ec95f0966c9a198f0ad282f184bd06918 100644
+--- a/src/main/java/org/bukkit/permissions/PermissibleBase.java
++++ b/src/main/java/org/bukkit/permissions/PermissibleBase.java
+@@ -20,7 +20,7 @@ public class PermissibleBase implements Permissible {
+     private final ServerOperator opable;
+     private final Permissible parent;
+     private final List<PermissionAttachment> attachments = new LinkedList<PermissionAttachment>();
+-    private final Map<String, PermissionAttachmentInfo> permissions = new HashMap<String, PermissionAttachmentInfo>();
++    private volatile Map<String, PermissionAttachmentInfo> permissions = new HashMap<String, PermissionAttachmentInfo>(); // Haybale - HB-05 - atomic snapshot publication for concurrent reads
+ 
+     public PermissibleBase(@Nullable ServerOperator opable) {
+         this.opable = opable;
+@@ -163,20 +163,24 @@ public class PermissibleBase implements Permissible {
+ 
+     @Override
+     public synchronized void recalculatePermissions() { // Paper - synchronized
++        // Haybale start - HB-05 - build new permissions snapshot atomically to prevent concurrent read races
+         clearPermissions();
++        final Map<String, PermissionAttachmentInfo> rebuilt = new HashMap<String, PermissionAttachmentInfo>();
+         Set<Permission> defaults = Bukkit.getServer().getPluginManager().getDefaultPermissions(isOp());
+         Bukkit.getServer().getPluginManager().subscribeToDefaultPerms(isOp(), parent);
+ 
+         for (Permission perm : defaults) {
+             String name = perm.getName().toLowerCase(Locale.ROOT);
+-            permissions.put(name, new PermissionAttachmentInfo(parent, name, null, true));
++            rebuilt.put(name, new PermissionAttachmentInfo(parent, name, null, true));
+             Bukkit.getServer().getPluginManager().subscribeToPermission(name, parent);
+-            calculateChildPermissions(perm.getChildren(), false, null);
++            calculateChildPermissions(rebuilt, perm.getChildren(), false, null);
+         }
+ 
+         for (PermissionAttachment attachment : attachments) {
+-            calculateChildPermissions(attachment.getPermissions(), false, attachment);
++            calculateChildPermissions(rebuilt, attachment.getPermissions(), false, attachment);
+         }
++        this.permissions = rebuilt;
++        // Haybale end - HB-05
+     }
+ 
+     public synchronized void clearPermissions() {
+@@ -189,10 +193,10 @@ public class PermissibleBase implements Permissible {
+         Bukkit.getServer().getPluginManager().unsubscribeFromDefaultPerms(false, parent);
+         Bukkit.getServer().getPluginManager().unsubscribeFromDefaultPerms(true, parent);
+ 
+-        permissions.clear();
++        this.permissions = new HashMap<String, PermissionAttachmentInfo>(); // Haybale - HB-05
+     }
+ 
+-    private void calculateChildPermissions(@NotNull Map<String, Boolean> children, boolean invert, @Nullable PermissionAttachment attachment) {
++    private void calculateChildPermissions(@NotNull Map<String, PermissionAttachmentInfo> target, @NotNull Map<String, Boolean> children, boolean invert, @Nullable PermissionAttachment attachment) {
+         for (Map.Entry<String, Boolean> entry : children.entrySet()) {
+             String name = entry.getKey();
+ 
+@@ -200,11 +204,11 @@ public class PermissibleBase implements Permissible {
+             boolean value = entry.getValue() ^ invert;
+             String lname = name.toLowerCase(Locale.ROOT);
+ 
+-            permissions.put(lname, new PermissionAttachmentInfo(parent, lname, attachment, value));
++            target.put(lname, new PermissionAttachmentInfo(parent, lname, attachment, value));
+             Bukkit.getServer().getPluginManager().subscribeToPermission(name, parent);
+ 
+             if (perm != null) {
+-                calculateChildPermissions(perm.getChildren(), !value, attachment);
++                calculateChildPermissions(target, perm.getChildren(), !value, attachment);
+             }
+         }
+     }
+@@ -240,13 +244,20 @@ public class PermissibleBase implements Permissible {
+ 
+         PermissionAttachment result = addAttachment(plugin);
+ 
+-        if (Bukkit.getServer().getScheduler().scheduleSyncDelayedTask(plugin, new RemoveAttachmentRunnable(result), ticks) == -1) {
+-            Bukkit.getServer().getLogger().log(Level.WARNING, "Could not add PermissionAttachment to " + parent + " for plugin " + plugin.getDescription().getFullName() + ": Scheduler returned -1");
+-            result.remove();
+-            return null;
+-        } else {
++        // Haybale start - HB-05 - schedule timed attachment removal using Folia region-safe schedulers
++        final long delay = Math.max(1L, ticks);
++        final Runnable removeTask = new RemoveAttachmentRunnable(result);
++        if (parent instanceof org.bukkit.entity.Entity entity) {
++            if (entity.getScheduler().runDelayed(plugin, task -> removeTask.run(), null, delay) == null) {
++                Bukkit.getServer().getLogger().log(Level.WARNING, "Could not add PermissionAttachment to " + parent + " for plugin " + plugin.getDescription().getFullName() + ": Entity scheduler is retired");
++                result.remove();
++                return null;
++            }
+             return result;
+         }
++        Bukkit.getServer().getGlobalRegionScheduler().runDelayed(plugin, task -> removeTask.run(), delay);
++        return result;
++        // Haybale end - HB-05
+     }
+ 
+     @Override

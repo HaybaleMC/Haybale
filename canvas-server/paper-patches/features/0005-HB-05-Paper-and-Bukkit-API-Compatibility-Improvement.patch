@@ -1,0 +1,141 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: realpeyaj <princejohnguadz271@gmail.com>
+Date: Fri, 11 Dec 2026 12:40:05 +0800
+Subject: [PATCH] HB-05 Paper and Bukkit API Compatibility Improvements
+
+Problem: CraftServer#dispatchCommand rejected valid BlockCommandSender, ProxiedCommandSender, and RemoteConsoleCommandSender senders supported by VanillaCommandWrapper, and CraftServer#getTPS()/getAverageTickTime() threw UnsupportedOperationException when queried off-region (e.g. async monitoring/placeholder threads).
+
+Implementation: Validate BlockCommandSender chunk ownership via TickThread, recursively validate ProxiedCommandSender callee ownership (depth-bounded), and accept RemoteConsoleCommandSender on global tick thread; fall back to synchronized RegionizedServer.getGlobalTickData() tick reports for off-region getTPS()/getAverageTickTime() when compatibility.enabled is true.
+
+Tests: io.haybale.haybale.compat.HaybaleApiCompatibilityTest
+Upstream-Ownership: Haybale-owned (isolated feature patch on top of Canvas)
+
+diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServer.java b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
+index 7d42058c51787cb8a18344b9da0dc9f9901be4fb..1c91265a44a93a1ecc235ca3e78505997fd37345 100644
+--- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
++++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
+@@ -912,18 +912,9 @@ public final class CraftServer implements Server {
+         Preconditions.checkArgument(rawSender != null, "sender cannot be null");
+         Preconditions.checkArgument(commandLine != null, "commandLine cannot be null");
+         org.spigotmc.AsyncCatcher.catchOp("Command Dispatched Async: " + commandLine); // Spigot // Paper - Include command in error message
+-        // Folia start - region threading
+-        if ((rawSender instanceof Entity entity)) {
+-            ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(((org.bukkit.craftbukkit.entity.CraftEntity)entity).getHandle(), "Dispatching command async");
+-        } else if (rawSender instanceof ConsoleCommandSender || rawSender instanceof net.minecraft.server.rcon.RconConsoleSource
+-                || rawSender instanceof org.bukkit.craftbukkit.command.CraftRemoteConsoleCommandSender
+-                || rawSender instanceof io.papermc.paper.commands.FeedbackForwardingSender) {
+-            io.papermc.paper.threadedregions.RegionizedServer.ensureGlobalTickThread("Dispatching command async");
+-        } else {
+-            // huh?
+-            throw new UnsupportedOperationException("Dispatching command for " + rawSender);
+-        }
+-        // Folia end - region threading
++        // Folia & Haybale start - region threading (HB-05: support BlockCommandSender, ProxiedCommandSender, RemoteConsoleCommandSender with strict ownership checks)
++        ensureCommandSenderThread(rawSender, 0);
++        // Folia & Haybale end - region threading
+         CommandSourceStack sourceStack = VanillaCommandWrapper.getListener(rawSender);
+ 
+         String command = StringUtils.normalizeSpace(commandLine.trim());
+@@ -953,6 +944,33 @@ public final class CraftServer implements Server {
+         }
+     }
+ 
++    // Haybale start - HB-05 - strict region/global ownership validation for all supported CommandSender types
++    private static void ensureCommandSenderThread(final CommandSender rawSender, final int depth) {
++        if (depth > 8) {
++            throw new UnsupportedOperationException("Excessively nested ProxiedCommandSender: " + rawSender);
++        }
++        if (rawSender instanceof Entity entity) {
++            ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(((org.bukkit.craftbukkit.entity.CraftEntity) entity).getHandle(), "Dispatching command async");
++        } else if (rawSender instanceof org.bukkit.command.BlockCommandSender blockSender) {
++            final org.bukkit.block.Block block = blockSender.getBlock();
++            ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(
++                ((org.bukkit.craftbukkit.CraftWorld) block.getWorld()).getHandle(),
++                block.getX() >> 4,
++                block.getZ() >> 4,
++                "Dispatching block command async"
++            );
++        } else if (rawSender instanceof org.bukkit.command.ProxiedCommandSender proxied) {
++            ensureCommandSenderThread(proxied.getCallee(), depth + 1);
++        } else if (rawSender instanceof ConsoleCommandSender || rawSender instanceof net.minecraft.server.rcon.RconConsoleSource
++                || rawSender instanceof org.bukkit.command.RemoteConsoleCommandSender
++                || rawSender instanceof io.papermc.paper.commands.FeedbackForwardingSender) {
++            io.papermc.paper.threadedregions.RegionizedServer.ensureGlobalTickThread("Dispatching command async");
++        } else {
++            throw new UnsupportedOperationException("Dispatching command for " + rawSender);
++        }
++    }
++    // Haybale end - HB-05
++
+     @Override
+     public void reload() {
+         // Canvas start - region threading
+@@ -2861,6 +2879,31 @@ public final class CraftServer implements Server {
+ 
+     @Override
+     public long[] getTickTimes() {
++        // Haybale start - HB-05 - read region/global TickData for getTickTimes() instead of unused MinecraftServer#tickTimes5s
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.getConfig().enabled()) {
++            ca.spottedleaf.concurrentutil.scheduler.SchedulableTick task = io.papermc.paper.threadedregions.TickRegionScheduler.getCurrentTickingTask();
++            if (task == null && io.papermc.paper.threadedregions.TickRegionScheduler.getCurrentRegion() != null) {
++                task = io.papermc.paper.threadedregions.TickRegionScheduler.getCurrentRegion().getData().getRegionSchedulingHandle();
++            }
++            final io.papermc.paper.threadedregions.TickRegionScheduler.RegionScheduleHandle tickHandle =
++                (task instanceof io.papermc.paper.threadedregions.TickRegionScheduler.RegionScheduleHandle handle)
++                    ? handle
++                    : io.papermc.paper.threadedregions.RegionizedServer.getGlobalTickData();
++            if (tickHandle != null) {
++                final TickData.MSPTData msptData;
++                synchronized (tickHandle) {
++                    msptData = tickHandle.tickTimes5s.getMSPTData(null, io.papermc.paper.threadedregions.TickRegionScheduler.getTimeBetweenTicks());
++                }
++                if (msptData != null && msptData.rawData().length > 0) {
++                    return msptData.rawData().clone();
++                }
++                final long fallbackNanos = Math.max(0L, Math.round(
++                    tickHandle.getTickReport5s(System.nanoTime()).timePerTickData().segmentAll().average()
++                ));
++                return new long[] { fallbackNanos };
++            }
++        }
++        // Haybale end - HB-05
+         final TickData.MSPTData reportData = this.getServer().getMSPTData5s();
+         return reportData == null ? new long[0] : reportData.rawData().clone();
+     }
+@@ -2877,6 +2920,15 @@ public final class CraftServer implements Server {
+             }
+         }
+         if (!(task instanceof io.papermc.paper.threadedregions.TickRegionScheduler.RegionScheduleHandle tickHandle)) {
++            // Haybale start - HB-05 - safe synchronized global tick fallback for off-region MSPT queries when compatibility is enabled
++            if (io.haybale.haybale.compat.HaybaleCompatibilityManager.getConfig().enabled()) {
++                final io.papermc.paper.threadedregions.TickRegionScheduler.RegionScheduleHandle globalHandle =
++                    io.papermc.paper.threadedregions.RegionizedServer.getGlobalTickData();
++                if (globalHandle != null) {
++                    return globalHandle.getTickReport5s(System.nanoTime()).timePerTickData().segmentAll().average() / 1.0E6;
++                }
++            }
++            // Haybale end - HB-05
+             throw new UnsupportedOperationException("Not on any region");
+         }
+ 
+@@ -2956,6 +3008,20 @@ public final class CraftServer implements Server {
+             }
+         }
+         if (!(task instanceof io.papermc.paper.threadedregions.TickRegionScheduler.RegionScheduleHandle tickHandle)) {
++            // Haybale start - HB-05 - safe synchronized global tick fallback for off-region TPS queries when compatibility is enabled
++            if (io.haybale.haybale.compat.HaybaleCompatibilityManager.getConfig().enabled()) {
++                final io.papermc.paper.threadedregions.TickRegionScheduler.RegionScheduleHandle globalHandle =
++                    io.papermc.paper.threadedregions.RegionizedServer.getGlobalTickData();
++                if (globalHandle != null) {
++                    final long currTime = System.nanoTime();
++                    return new double[] {
++                        globalHandle.getTickReport1m(currTime).tpsData().segmentAll().average(),
++                        globalHandle.getTickReport5m(currTime).tpsData().segmentAll().average(),
++                        globalHandle.getTickReport15m(currTime).tpsData().segmentAll().average(),
++                    };
++                }
++            }
++            // Haybale end - HB-05
+             throw new UnsupportedOperationException("Not on any region");
+         }
+ 
