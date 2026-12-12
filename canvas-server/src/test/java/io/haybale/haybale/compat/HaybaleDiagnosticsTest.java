@@ -1,0 +1,189 @@
+package io.haybale.haybale.compat;
+
+import ca.spottedleaf.moonrise.common.util.TickThread;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.tree.CommandNode;
+import io.haybale.haybale.commands.CompatibilitySubCommand;
+import io.haybale.haybale.commands.DiagnosticsSubCommand;
+import io.haybale.haybale.commands.HaybaleCommands;
+import java.util.Set;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import net.minecraft.commands.CommandSourceStack;
+import org.bukkit.plugin.Plugin;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@Tag("Haybale")
+class HaybaleDiagnosticsTest {
+
+    @BeforeEach
+    void resetBefore() {
+        HaybaleCompatibilityManager.setConfigForTesting(HaybaleCompatibilityConfig.defaults());
+        HaybaleCompatibilityManager.getRegistry().clear();
+    }
+
+    @AfterEach
+    void resetAfter() {
+        HaybaleCompatibilityManager.setConfigForTesting(HaybaleCompatibilityConfig.defaults());
+        HaybaleCompatibilityManager.getRegistry().clear();
+    }
+
+    @Test
+    void testAllHaybaleCommandNodesRegistered() {
+        final CommandDispatcher<CommandSourceStack> dispatcher = new CommandDispatcher<>();
+        HaybaleCommands.INSTANCE.build(dispatcher, null);
+
+        final CommandNode<CommandSourceStack> root = dispatcher.getRoot().getChild("haybale");
+        assertNotNull(root);
+        assertNotNull(root.getChild("version"));
+        assertNotNull(root.getChild("diagnostics"));
+
+        final CommandNode<CommandSourceStack> compat = root.getChild("compatibility");
+        assertNotNull(compat);
+        assertNotNull(compat.getChild("plugins"));
+        assertNotNull(compat.getChild("reload"));
+        final CommandNode<CommandSourceStack> inspect = compat.getChild("inspect");
+        assertNotNull(inspect);
+        assertNotNull(inspect.getChild("plugin"));
+    }
+
+    @Test
+    void testCompatibilityAndDiagnosticsFormattingDistinguishesAllStatuses() {
+        final HaybaleCompatibilityConfig config = new HaybaleCompatibilityConfig(
+            true,
+            HaybaleCompatibilityConfig.PluginLoadingMode.EXPERIMENTAL,
+            Set.of("LegacyExp"),
+            Set.of("BlockedMod"),
+            true,
+            true,
+            HaybaleCompatibilityConfig.LegacySyncSchedulerMode.CALLER_REGION_OR_REJECT,
+            Set.of(),
+            true,
+            10
+        );
+        final HaybaleCompatibilityRegistry registry = new HaybaleCompatibilityRegistry();
+
+        registry.recordEvaluation("FoliaNative", "FoliaNative v1.0", "1.0", true,
+            new PluginCompatibilityDecision(true, PluginCompatibilityStatus.DECLARED_FOLIA_SUPPORTED, "declared", false));
+        registry.recordEvaluation("LegacyExp", "LegacyExp v2.0", "2.0", false,
+            new PluginCompatibilityDecision(true, PluginCompatibilityStatus.EXPERIMENTAL_APPROVED, "explicitly approved", true));
+        registry.recordEvaluation("BlockedMod", "BlockedMod v3.0", "3.0", true,
+            new PluginCompatibilityDecision(false, PluginCompatibilityStatus.KNOWN_INCOMPATIBLE, "blocked", false));
+        registry.recordEvaluation("RejectedMod", "RejectedMod v4.0", "4.0", false,
+            new PluginCompatibilityDecision(false, PluginCompatibilityStatus.REJECTED_UNMARKED, "unmarked", false));
+
+        registry.recordRuntimeFailure("LegacyExp", HaybaleCompatibilityRegistry.FailureCategory.THREAD_VIOLATION, "cross-region block write", config);
+        registry.recordRuntimeFailure("LegacyExp", HaybaleCompatibilityRegistry.FailureCategory.UNSUPPORTED_API, "Entity#teleport", config);
+
+        final PlainTextComponentSerializer plain = PlainTextComponentSerializer.plainText();
+
+        final String summary = plain.serialize(CompatibilitySubCommand.buildSummaryComponent(config, registry));
+        assertTrue(summary.contains("ENABLED"), summary);
+        assertTrue(summary.contains("EXPERIMENTAL"), summary);
+        assertTrue(summary.contains("declared=1"), summary);
+        assertTrue(summary.contains("experimental=1"), summary);
+        assertTrue(summary.contains("incompatible=1"), summary);
+        assertTrue(summary.contains("rejected=1"), summary);
+
+        final String pluginList = plain.serialize(CompatibilitySubCommand.buildPluginListComponent(registry));
+        assertTrue(pluginList.contains("FoliaNative"), pluginList);
+        assertTrue(pluginList.contains("[DECLARED_FOLIA_SUPPORTED]"), pluginList);
+        assertTrue(pluginList.contains("[EXPERIMENTAL_APPROVED]"), pluginList);
+        assertTrue(pluginList.contains("[KNOWN_INCOMPATIBLE]"), pluginList);
+        assertTrue(pluginList.contains("[REJECTED_UNMARKED]"), pluginList);
+
+        final String inspect = plain.serialize(CompatibilitySubCommand.buildInspectComponent("legacyexp", registry));
+        assertTrue(inspect.contains("LegacyExp v2.0"), inspect);
+        assertTrue(inspect.contains("EXPERIMENTAL_APPROVED"), inspect);
+        assertTrue(inspect.contains("Declared Folia/Canvas: false"), inspect);
+        assertTrue(inspect.contains("thread=1"), inspect);
+        assertTrue(inspect.contains("api=1"), inspect);
+        assertTrue(inspect.contains("cross-region block write"), inspect);
+
+        final String missing = plain.serialize(CompatibilitySubCommand.buildInspectComponent("NoSuchPlugin", registry));
+        assertTrue(missing.contains("No compatibility record found"), missing);
+
+        final String diagnostics = plain.serialize(DiagnosticsSubCommand.buildDiagnosticsComponent(config, registry));
+        assertTrue(diagnostics.contains("threadViolations=1"), diagnostics);
+        assertTrue(diagnostics.contains("unsupportedApi=1"), diagnostics);
+        assertTrue(diagnostics.contains("LegacyExp"), diagnostics);
+    }
+
+    @Test
+    void testEventFailureClassificationAndTickThreadTelemetryPreservesEnforcement() {
+        final HaybaleCompatibilityRegistry registry = HaybaleCompatibilityManager.getRegistry();
+        final Plugin plugin = Mockito.mock(Plugin.class);
+        Mockito.when(plugin.getName()).thenReturn("FaultyPlugin");
+        registry.recordEvaluation("FaultyPlugin", "FaultyPlugin v1.0", "1.0", false,
+            new PluginCompatibilityDecision(true, PluginCompatibilityStatus.EXPERIMENTAL_APPROVED, "test", false));
+
+        HaybaleFailureAttribution.recordEventFailure(plugin, "PlayerMoveEvent", new IllegalStateException("Thread failed main thread check"));
+        HaybaleFailureAttribution.recordEventFailure(plugin, "PlayerInteractEvent", new UnsupportedOperationException("Must use teleportAsync"));
+        HaybaleFailureAttribution.recordEventFailure(plugin, "BlockBreakEvent", new NullPointerException("boom"));
+
+        final HaybaleCompatibilityRegistry.PluginRecord rec = registry.getRecord("FaultyPlugin").orElseThrow();
+        assertEquals(3L, rec.totalFailures());
+        assertEquals(1L, rec.threadViolations());
+        assertEquals(1L, rec.unsupportedApiErrors());
+        assertEquals(1L, rec.eventFailures());
+
+        // TickThread.ensureTickThread MUST still throw IllegalStateException and record telemetry
+        final long before = registry.unattributedThreadViolations();
+        assertThrows(IllegalStateException.class, () -> TickThread.ensureTickThread("hb06-unit-test-check"));
+        assertEquals(before + 1L, registry.unattributedThreadViolations());
+    }
+
+    @Test
+    void testCompatibilityReloadAppliesValidChangesAndPreservesActiveConfigOnError(
+        @org.junit.jupiter.api.io.TempDir final java.nio.file.Path tempDir
+    ) throws Exception {
+        final java.nio.file.Path cfg = tempDir.resolve("haybale.yml");
+        java.nio.file.Files.writeString(cfg, """
+            compatibility:
+              enabled: true
+              plugin-loading:
+                mode: ALLOW_UNMARKED
+              scheduler:
+                legacy-async-bridge: true
+                legacy-sync-mode: CALLER_REGION_OR_GLOBAL
+            """, java.nio.charset.StandardCharsets.UTF_8);
+
+        HaybaleCompatibilityManager.init(cfg);
+        assertEquals(HaybaleCompatibilityConfig.LegacySyncSchedulerMode.CALLER_REGION_OR_GLOBAL,
+            HaybaleCompatibilityManager.getConfig().legacySyncSchedulerMode());
+
+        // Update file on disk and reload
+        java.nio.file.Files.writeString(cfg, """
+            compatibility:
+              enabled: true
+              plugin-loading:
+                mode: STRICT
+              scheduler:
+                legacy-async-bridge: false
+                legacy-sync-mode: REJECT
+            """, java.nio.charset.StandardCharsets.UTF_8);
+
+        final PlainTextComponentSerializer plain = PlainTextComponentSerializer.plainText();
+        final String okMsg = plain.serialize(CompatibilitySubCommand.executeReloadComponent());
+        assertTrue(okMsg.contains("Reloaded config/haybale.yml"), okMsg);
+        assertEquals(HaybaleCompatibilityConfig.PluginLoadingMode.STRICT,
+            HaybaleCompatibilityManager.getConfig().pluginLoadingMode());
+        assertEquals(HaybaleCompatibilityConfig.LegacySyncSchedulerMode.REJECT,
+            HaybaleCompatibilityManager.getConfig().legacySyncSchedulerMode());
+
+        // Write invalid YAML -> reload reports error AND preserves the previously active valid config
+        java.nio.file.Files.writeString(cfg, "compatibility:\n\t- invalid-tab\n", java.nio.charset.StandardCharsets.UTF_8);
+        final String errMsg = plain.serialize(CompatibilitySubCommand.executeReloadComponent());
+        assertTrue(errMsg.contains("Failed to reload config/haybale.yml"), errMsg);
+        assertEquals(HaybaleCompatibilityConfig.LegacySyncSchedulerMode.REJECT,
+            HaybaleCompatibilityManager.getConfig().legacySyncSchedulerMode());
+    }
+}

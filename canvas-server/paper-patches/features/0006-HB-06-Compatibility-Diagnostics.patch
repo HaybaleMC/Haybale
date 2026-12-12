@@ -1,0 +1,92 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: realpeyaj <princejohnguadz271@gmail.com>
+Date: Fri, 11 Dec 2026 12:47:01 +0800
+Subject: [PATCH] HB-06 Compatibility Diagnostics
+
+Problem: Runtime thread ownership violations and plugin event exceptions were only written to logs without structured per-plugin attribution or operator inspection commands.
+
+Implementation: Add zero-happy-path-overhead error hooks in TickThread#ensureTickThread failure paths and PaperEventManager#callEvent catch block feeding HaybaleFailureAttribution and HaybaleCompatibilityRegistry, backing /haybale compatibility (plugins, inspect <plugin>) and /haybale diagnostics without weakening any thread-safety enforcement.
+
+Tests: io.haybale.haybale.compat.HaybaleDiagnosticsTest
+Upstream-Ownership: Haybale-owned (isolated feature patch on top of Canvas)
+
+diff --git a/src/main/java/ca/spottedleaf/moonrise/common/util/TickThread.java b/src/main/java/ca/spottedleaf/moonrise/common/util/TickThread.java
+index 741d5a6c5fe0b2b9a917db16b2f642b0aac6dcb5..c0c2328c34aeada5e638db6b0e2d5ad0266a5840 100644
+--- a/src/main/java/ca/spottedleaf/moonrise/common/util/TickThread.java
++++ b/src/main/java/ca/spottedleaf/moonrise/common/util/TickThread.java
+@@ -141,6 +141,7 @@ public class TickThread extends Thread {
+     public static void ensureTickThread(final String reason) {
+         if (!isTickThread()) {
+             LOGGER.error("Thread failed main thread check: " + reason + ", context=" + getThreadContext(), new ThreadViolationException()); // Canvas - region threading
++            io.haybale.haybale.compat.HaybaleFailureAttribution.recordThreadViolation(reason); // Haybale - HB-06 - failure diagnostics
+             throw new IllegalStateException(reason);
+         }
+     }
+@@ -150,6 +151,7 @@ public class TickThread extends Thread {
+             final String ex = "Thread failed main thread check: " +
+                                reason + ", context=" + getThreadContext() + ", world=" + WorldUtil.getWorldName(world) + ", block_pos=" + pos;
+             LOGGER.error(ex, new ThreadViolationException()); // Canvas - region threading
++            io.haybale.haybale.compat.HaybaleFailureAttribution.recordThreadViolation(ex); // Haybale - HB-06 - failure diagnostics
+             throw new IllegalStateException(ex);
+         }
+     }
+@@ -159,6 +161,7 @@ public class TickThread extends Thread {
+             final String ex = "Thread failed main thread check: " +
+                 reason + ", context=" + getThreadContext() + ", world=" + WorldUtil.getWorldName(world) + ", block_pos=" + pos + ", block_radius=" + blockRadius;
+             LOGGER.error(ex, new ThreadViolationException()); // Canvas - region threading
++            io.haybale.haybale.compat.HaybaleFailureAttribution.recordThreadViolation(ex); // Haybale - HB-06 - failure diagnostics
+             throw new IllegalStateException(ex);
+         }
+     }
+@@ -168,6 +171,7 @@ public class TickThread extends Thread {
+             final String ex = "Thread failed main thread check: " +
+                 reason + ", context=" + getThreadContext() + ", world=" + WorldUtil.getWorldName(world) + ", chunk_pos=" + pos;
+             LOGGER.error(ex, new ThreadViolationException()); // Canvas - region threading
++            io.haybale.haybale.compat.HaybaleFailureAttribution.recordThreadViolation(ex); // Haybale - HB-06 - failure diagnostics
+             throw new IllegalStateException(ex);
+         }
+     }
+@@ -177,6 +181,7 @@ public class TickThread extends Thread {
+             final String ex = "Thread failed main thread check: " +
+                 reason + ", context=" + getThreadContext() + ", world=" + WorldUtil.getWorldName(world) + ", chunk_pos=" + new ChunkPos(chunkX, chunkZ);
+             LOGGER.error(ex, new ThreadViolationException()); // Canvas - region threading
++            io.haybale.haybale.compat.HaybaleFailureAttribution.recordThreadViolation(ex); // Haybale - HB-06 - failure diagnostics
+             throw new IllegalStateException(ex);
+         }
+     }
+@@ -188,6 +193,7 @@ public class TickThread extends Thread {
+                 reason + ", context=" + getThreadContext() + ", entity=" + getEntityContext(entity);
+             LOGGER.error(ex, new ThreadViolationException());
+             // Canvas end - region threading
++            io.haybale.haybale.compat.HaybaleFailureAttribution.recordThreadViolation(ex); // Haybale - HB-06 - failure diagnostics
+             throw new IllegalStateException(ex);
+         }
+     }
+@@ -197,6 +203,7 @@ public class TickThread extends Thread {
+             final String ex = "Thread failed main thread check: " +
+                 reason + ", context=" + getThreadContext() + ", world=" + WorldUtil.getWorldName(world) + ", aabb=" + aabb;
+             LOGGER.error(ex, new ThreadViolationException()); // Canvas - region threading
++            io.haybale.haybale.compat.HaybaleFailureAttribution.recordThreadViolation(ex); // Haybale - HB-06 - failure diagnostics
+             throw new IllegalStateException(ex);
+         }
+     }
+@@ -206,6 +213,7 @@ public class TickThread extends Thread {
+             final String ex = "Thread failed main thread check: " +
+                 reason + ", context=" + getThreadContext() + ", world=" + WorldUtil.getWorldName(world) + ", block_pos=" + new Vec3(blockX, 0.0, blockZ);
+             LOGGER.error(ex, new ThreadViolationException()); // Canvas - region threading
++            io.haybale.haybale.compat.HaybaleFailureAttribution.recordThreadViolation(ex); // Haybale - HB-06 - failure diagnostics
+             throw new IllegalStateException(ex);
+         }
+     }
+diff --git a/src/main/java/io/papermc/paper/plugin/manager/PaperEventManager.java b/src/main/java/io/papermc/paper/plugin/manager/PaperEventManager.java
+index 1b996877c0ad1132ff5fdb1c4b938a878eec6049..11fc0a763f789a38700f638880cf84d3c31219b3 100644
+--- a/src/main/java/io/papermc/paper/plugin/manager/PaperEventManager.java
++++ b/src/main/java/io/papermc/paper/plugin/manager/PaperEventManager.java
+@@ -67,6 +67,7 @@ class PaperEventManager {
+                     ));
+                 }
+             } catch (Throwable ex) {
++                io.haybale.haybale.compat.HaybaleFailureAttribution.recordEventFailure(registration.getPlugin(), event.getEventName(), ex); // Haybale - HB-06 - failure diagnostics
+                 String msg = "Could not pass event " + event.getEventName() + " to " + registration.getPlugin().getPluginMeta().getDisplayName();
+                 this.server.getLogger().log(Level.SEVERE, msg, ex);
+                 if (!(event instanceof ServerExceptionEvent)) { // We don't want to cause an endless event loop
