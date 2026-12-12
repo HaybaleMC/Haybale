@@ -1,0 +1,24 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: realpeyaj <princejohnguadz271@gmail.com>
+Date: Fri, 11 Dec 2026 12:06:47 +0800
+Subject: [PATCH] HB-01 Haybale Branding and Version Identification
+
+Problem: Haybale requires a dedicated /haybale root command (starting with /haybale version) while preserving /canvas commands.
+
+Implementation: Register HaybaleCommands.INSTANCE in net.minecraft.commands.Commands.
+
+Tests: io.haybale.haybale.HaybaleBrandingTest
+Upstream-Ownership: Haybale-owned (isolated feature patch on top of Canvas)
+
+diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
+index bfafbd4e145c4c3e4645ca93a4e19147f4f12448..4be6dfcc9e6df67c468fed44e1ea8bd9937f9cbd 100644
+--- a/net/minecraft/commands/Commands.java
++++ b/net/minecraft/commands/Commands.java
+@@ -310,6 +310,7 @@ public class Commands {
+         }
+ 
+         io.canvasmc.canvas.commands.CanvasCommands.INSTANCE.build(this.dispatcher, context); // Canvas - Rebrand - register commands
++        io.haybale.haybale.commands.HaybaleCommands.INSTANCE.build(this.dispatcher, context); // Haybale - HB-01 - register Haybale commands
+         if (commandSelection.includeIntegrated) {
+             PublishCommand.register(this.dispatcher);
+             UnpublishCommand.register(this.dispatcher);

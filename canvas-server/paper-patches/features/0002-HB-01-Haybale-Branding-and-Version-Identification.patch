@@ -1,0 +1,101 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: realpeyaj <princejohnguadz271@gmail.com>
+Date: Fri, 11 Dec 2026 12:06:47 +0800
+Subject: [PATCH] HB-01 Haybale Branding and Version Identification
+
+Problem: ServerBuildInfoImpl, version fetching, and bStats metrics defaulted to Canvas branding and endpoints.
+
+Implementation: Default ServerBuildInfoImpl fallback to BRAND_HAYBALE_ID/Haybale, retain isBrandCompatible for Haybale/Canvas/Folia/Paper, wire HaybaleVersionFetcher, and separate bStats metrics under Haybale.
+
+Tests: io.haybale.haybale.HaybaleBrandingTest
+Upstream-Ownership: Haybale-owned (isolated feature patch on top of Canvas)
+
+diff --git a/src/main/java/com/destroystokyo/paper/Metrics.java b/src/main/java/com/destroystokyo/paper/Metrics.java
+index 211c945235dcb6b2e156748ab466b80981930d59..4d59974f51a6b73ad6b9c14a6839f83a4c0369da 100644
+--- a/src/main/java/com/destroystokyo/paper/Metrics.java
++++ b/src/main/java/com/destroystokyo/paper/Metrics.java
+@@ -593,7 +593,7 @@ public class Metrics {
+             boolean logFailedRequests = config.getBoolean("logFailedRequests", false);
+             // Only start Metrics, if it's enabled in the config
+             if (config.getBoolean("enabled", true)) {
+-                Metrics metrics = new Metrics("Canvas", serverUUID, logFailedRequests, Bukkit.getLogger()); // Canvas - Rebrand
++                Metrics metrics = new Metrics("Haybale", serverUUID, logFailedRequests, Bukkit.getLogger()); // Haybale - HB-01 - Haybale branding
+ 
+                 metrics.addCustomChart(new Metrics.SimplePie("minecraft_version", () -> {
+                     String minecraftVersion = Bukkit.getVersion();
+@@ -606,23 +606,23 @@ public class Metrics {
+                 final String paperVersion;
+                 final String implVersion = org.bukkit.craftbukkit.Main.class.getPackage().getImplementationVersion();
+                 if (implVersion != null) {
+-                    // Canvas start - Rebrand - new versioning schem for bstats
++                    // Haybale start - HB-01 - Haybale branding
+                     io.papermc.paper.ServerBuildInfo buildInfo = io.papermc.paper.ServerBuildInfo.buildInfo();
+                     final int num = buildInfo.buildNumber().orElse(-1);
+-                    paperVersion = "Canvas-V3-" +
++                    paperVersion = "Haybale-" +
+                         buildInfo.minecraftVersionName() + "-" +
+                         (num != -1 ? num : "DEV");
+-                    // Canvas end - Rebrand - new versioning schem for bstats
++                    // Haybale end - HB-01 - Haybale branding
+                 } else {
+                     paperVersion = "unknown";
+                 }
+-                // Canvas start - Rebrand
+-                metrics.addCustomChart(new Metrics.SimplePie("canvas_version", () -> paperVersion));
++                // Haybale start - HB-01 - Haybale branding
++                metrics.addCustomChart(new Metrics.SimplePie("haybale_version", () -> paperVersion));
+                 final io.papermc.paper.configuration.GlobalConfiguration paperGlobal = io.papermc.paper.configuration.GlobalConfiguration.get();
+                 if (paperGlobal != null) {
+                     metrics.addCustomChart(new Metrics.SimplePie("scheduler_type", () -> paperGlobal.threadedRegions.scheduler.name()));
+                 }
+-                // Canvas end - Rebrand
++                // Haybale end - HB-01 - Haybale branding
+ 
+                 metrics.addCustomChart(new Metrics.DrilldownPie("java_version", () -> {
+                     Map<String, Map<String, Integer>> map = new HashMap<>();
+diff --git a/src/main/java/io/papermc/paper/PaperServerInternalAPIBridge.java b/src/main/java/io/papermc/paper/PaperServerInternalAPIBridge.java
+index ba7af8b8136e1451a2d173245e855586d33fa639..c3ed891a18f59acfbbea5586e5f969df6feb306e 100644
+--- a/src/main/java/io/papermc/paper/PaperServerInternalAPIBridge.java
++++ b/src/main/java/io/papermc/paper/PaperServerInternalAPIBridge.java
+@@ -203,7 +203,7 @@ public class PaperServerInternalAPIBridge implements InternalAPIBridge {
+ 
+     @Override
+     public VersionFetcher getVersionFetcher() {
+-        return new io.canvasmc.canvas.util.version.CanvasVersionFetcher(); // Canvas - Rebrand
++        return new io.haybale.haybale.version.HaybaleVersionFetcher(); // Haybale - HB-01 - Haybale branding
+     }
+ 
+     @Override
+diff --git a/src/main/java/io/papermc/paper/ServerBuildInfoImpl.java b/src/main/java/io/papermc/paper/ServerBuildInfoImpl.java
+index 57c80795c551e0b03fa169c9a341fc0e8a19a068..54d6183a9bb56c7301948c330bc80c3b071dfe06 100644
+--- a/src/main/java/io/papermc/paper/ServerBuildInfoImpl.java
++++ b/src/main/java/io/papermc/paper/ServerBuildInfoImpl.java
+@@ -45,6 +45,7 @@ public record ServerBuildInfoImpl(
+     // private static final Key BRAND_CANVAS_ID = Key.key("canvasmc", "canvas");
+     // private static final Key BRAND_FOLIA_ID = Key.key("papermc", "folia");
+     // Canvas end - Rebrand
++    private static final String BRAND_HAYBALE_NAME = "Haybale"; // Haybale - HB-01 - Haybale branding
+ 
+     private static final String BUILD_DEV = "DEV";
+ 
+@@ -56,9 +57,9 @@ public record ServerBuildInfoImpl(
+         this(
+             getManifestAttribute(manifest, ATTRIBUTE_BRAND_ID)
+                 .map(Key::key)
+-                .orElse(BRAND_CANVAS_ID), // Canvas - Rebrand
++                .orElse(BRAND_HAYBALE_ID), // Haybale - HB-01 - Haybale branding
+             getManifestAttribute(manifest, ATTRIBUTE_BRAND_NAME)
+-                .orElse(BRAND_CANVAS_NAME), // Canvas - Rebrand
++                .orElse(BRAND_HAYBALE_NAME), // Haybale - HB-01 - Haybale branding
+             SharedConstants.getCurrentVersion().id(),
+             SharedConstants.getCurrentVersion().name(),
+             getManifestAttribute(manifest, ATTRIBUTE_BUILD_NUMBER)
+@@ -80,7 +81,7 @@ public record ServerBuildInfoImpl(
+ 
+     @Override
+     public boolean isBrandCompatible(final @NotNull Key brandId) {
+-        return brandId.equals(this.brandId) || brandId.equals(BRAND_PAPER_ID) || brandId.equals(BRAND_FOLIA_ID); // Canvas - Rebrand
++        return brandId.equals(this.brandId) || brandId.equals(BRAND_CANVAS_ID) || brandId.equals(BRAND_FOLIA_ID) || brandId.equals(BRAND_PAPER_ID); // Haybale - HB-01 - Haybale branding
+     }
+ 
+     @Override

@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: realpeyaj <princejohnguadz271@gmail.com>
+Date: Fri, 11 Dec 2026 12:06:47 +0800
+Subject: [PATCH] HB-01 Haybale Branding and Version Identification
+
+Problem: Haybale requires a distinct ServerBuildInfo brand ID without breaking Paper, Folia, or Canvas brand compatibility.
+
+Implementation: Add ServerBuildInfo.BRAND_HAYBALE_ID (peyaj:haybale).
+
+Tests: io.haybale.haybale.HaybaleBrandingTest
+Upstream-Ownership: Haybale-owned (isolated feature patch on top of Canvas)
+
+diff --git a/src/main/java/io/papermc/paper/ServerBuildInfo.java b/src/main/java/io/papermc/paper/ServerBuildInfo.java
+index f669f12bdc434488e515562fc582567e6caf2b10..d9ee087d753ed096cb1fa01d1c57b9b03582d1fc 100644
+--- a/src/main/java/io/papermc/paper/ServerBuildInfo.java
++++ b/src/main/java/io/papermc/paper/ServerBuildInfo.java
+@@ -27,6 +27,12 @@ public interface ServerBuildInfo {
+      */
+     Key BRAND_CANVAS_ID = Key.key("canvasmc", "canvas");
+     // Canvas end - Rebrand
++    // Haybale start - HB-01 - Haybale branding
++    /**
++     * The brand id for Haybale.
++     */
++    Key BRAND_HAYBALE_ID = Key.key("peyaj", "haybale");
++    // Haybale end - HB-01 - Haybale branding
+ 
+     /**
+      * Gets the {@code ServerBuildInfo}.
