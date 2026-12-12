@@ -17,8 +17,9 @@ Haybale ships two auto-discovered Gradle test plugin subprojects and a headless 
   6. `T07_LEGACY_ASYNC_BRIDGE_AND_CANCEL`: Legacy `BukkitScheduler` async tasks bridge safely to `FoliaAsyncScheduler` with `cancelTask` support.
   7. `T08_LEGACY_SYNC_CALLER_REGION_POLICY`: Off-region sync scheduling is rejected (`SCHEDULER_UNSUPPORTED`); on-region sync scheduling executes on the owning region under `CALLER_REGION_OR_REJECT`.
   8. `T09_EVENT_EXECUTION_AND_EXCEPTION_HANDLING`: Event dispatch and exception capture record telemetry in `HaybaleCompatibilityRegistry` without crashing the region.
-  9. `T10_PAPER_API_AND_HAYBALE_COMMANDS`: Off-region `Bukkit#getTPS()`, `getAverageTickTime()`, and `getTickTimes()`, world metadata on global tick, Folia-scheduled timed `PermissionAttachment`, and `/haybale version`, `/haybale compatibility`, `/haybale compatibility plugins`, `/haybale compatibility inspect <plugin>`, `/haybale diagnostics`.
-  10. `T11_PLUGIN_DISABLE_AND_SHUTDOWN`: Clean `onDisable()` for both plugins and server exit code `0`.
+  9. `T10_PAPER_API_AND_HAYBALE_COMMANDS`: Off-region `Bukkit#getTPS()`, `getAverageTickTime()`, and `getTickTimes()`, world metadata on global tick, Folia-scheduled timed `PermissionAttachment`, and `/haybale version`, `/haybale compatibility`, `/haybale compatibility plugins`, `/haybale compatibility inspect <plugin>`, `/haybale diagnostics`, `/haybale compatibility reload`.
+  10. `T10B_UNSUPPORTED_API_ATTRIBUTION_AND_CLEAR`: Real plugin-attributed `UNSUPPORTED_API` telemetry across `CraftEntity#teleport`, `CraftServer#unloadWorld`, `CraftServer#reload`, `CraftServer#reloadData`, `CraftServerTickManager` (`Bukkit#getServerTickManager()`), and `CraftWorld#getTickableTileEntityCount`, followed by `/haybale compatibility clear` resetting failure counters while preserving plugin evaluations (plus startup compatibility summary log verification in `stdout.log`).
+  11. `T11_PLUGIN_DISABLE_AND_SHUTDOWN`: Clean `onDisable()` for both plugins and server exit code `0`.
 
 Run locally:
 

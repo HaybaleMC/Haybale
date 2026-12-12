@@ -66,6 +66,7 @@ All Haybale commands live under `/haybale` (permission `haybale.command.<subcomm
 | `/haybale compatibility plugins` | Lists every evaluated plugin with its classification (`DECLARED_FOLIA_SUPPORTED`, `EXPERIMENTAL_APPROVED`, `VERIFIED_COMPATIBLE`, `KNOWN_INCOMPATIBLE`, `REJECTED_UNMARKED`) and failure count. |
 | `/haybale compatibility inspect <plugin>` | Shows detailed policy metadata, categorized failure counts (`thread`, `scheduler`, `api`, `events`), and recent bounded failure samples. |
 | `/haybale compatibility reload` | Reloads `config/haybale.yml` at runtime (scheduler/diagnostics take effect immediately; invalid YAML keeps the active policy). |
+| `/haybale compatibility clear` | Resets all recorded runtime failure counters and samples without restarting (preserves plugin evaluations and active policy; permission `haybale.command.compatibility.clear`). |
 | `/haybale diagnostics` | Reports active region scheduler backend, heap/CPU usage, categorized runtime failures, and top failing plugins. |
 
 ---

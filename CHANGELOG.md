@@ -10,6 +10,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [26.3-2] - 2026-12-12
+
+### Added
+- **Unsupported API Failure Attribution (`HB-06`):** Added zero-happy-path-overhead `HaybaleFailureAttribution.recordUnsupportedApi(...)` hooks on Folia/Canvas `UnsupportedOperationException` error paths (`CraftEntity#teleport0`, `CraftPlayer#teleport0`, `CraftServer#unloadWorld`, `CraftServer#reload`, `CraftServer#reloadData`, `CraftServer#restart`, `CraftServer#dispatchCommand` unsupported senders, `CraftServer#getTPS`/`getAverageTickTime` off-region fallback, all 13 `CraftServerTickManager` methods backing `CraftServer#getServerTickManager()`, `CraftWorld#getTickableTileEntityCount`, and `PaperDatapack#setEnabled`) plus unattributed `UNSUPPORTED_API` telemetry tracking in `HaybaleCompatibilityRegistry` and `/haybale diagnostics`. (`CraftServer#createWorld` remains supported by Canvas and guarded on global/startup tick via `TickGuard` / `RegionizedServer#ensureGlobalTickThread`.)
+- **Post-Enable Startup Summary & Counter Reset (`HB-06`):** Added a post-enable startup compatibility summary log line emitted at the end of `CraftServer#enablePlugins(POSTWORLD)` and `/haybale compatibility clear` (permission `haybale.command.compatibility.clear`) to reset recorded runtime failure counters and samples without restarting or discarding plugin evaluations.
+- **Diagnostics & Live Integration Coverage:** Expanded `HaybaleDiagnosticsTest` (30 total unit tests in `HaybaleTestSuite`) and added `T10B_UNSUPPORTED_API_ATTRIBUTION_AND_CLEAR` plus startup summary log verification to the live integration suite (`scripts/run-integration-tests.ps1`).
+
+---
+
 ## [26.3-1] - 2026-12-12
 
 ### Added
