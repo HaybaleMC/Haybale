@@ -9,6 +9,10 @@ on:
   pull_request:
     branches:
       - main
+    paths-ignore:
+      - "**.md"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/PULL_REQUEST_TEMPLATE.md"
 
 permissions:
   contents: read
@@ -18,30 +22,90 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: Build & Unit Tests
+  build-test-release:
+    name: Build, Test & Release
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
+      - name: Check whether build is needed
+        id: filter
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]] || [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
+            echo "run_build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          CHANGED="$(git diff --name-only HEAD~1 HEAD 2>/dev/null || true)"
+          if [ -z "$CHANGED" ]; then
+            echo "run_build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          NON_DOC="$(echo "$CHANGED" | grep -Ev '(\.md$|^\.github/ISSUE_TEMPLATE/|^\.github/PULL_REQUEST_TEMPLATE\.md$)' || true)"
+          if [ -n "$NON_DOC" ]; then
+            echo "run_build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_build=false" >> "$GITHUB_OUTPUT"
+            echo "Docs-only commit detected — skipping heavy Gradle build and server boot."
+          fi
+
+      - name: Configure release build metadata
+        id: meta
+        if: steps.filter.outputs.run_build == 'true'
+        run: |
+          echo "BUILD_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${TAG#v}"
+            BUILD_NUM="${VERSION##*-}"
+            if [[ "$BUILD_NUM" =~ ^[0-9]+$ ]]; then
+              echo "BUILD_NUMBER=${BUILD_NUM}" >> "$GITHUB_ENV"
+            fi
+            echo "is_release=true" >> "$GITHUB_OUTPUT"
+            echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+            if [[ "$TAG" == *-alpha* || "$TAG" == *-beta* || "$TAG" == *-rc* ]]; then
+              echo "prerelease=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "prerelease=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "is_release=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up Java 25
+        if: steps.filter.outputs.run_build == 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "25"
 
       - name: Set up Gradle
+        if: steps.filter.outputs.run_build == 'true'
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Cache Paperweight / Weaver workspace artifacts
+        if: steps.filter.outputs.run_build == 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            .gradle/caches/paperweight
+            canvas-server/.gradle/caches/paperweight
+          key: paperweight-${{ runner.os }}-${{ hashFiles('gradle.properties', 'build.gradle.kts', 'canvas-server/build.gradle.kts.patch') }}
+          restore-keys: |
+            paperweight-${{ runner.os }}-
+
       - name: Configure Git identity for Weaver patches
+        if: steps.filter.outputs.run_build == 'true'
         run: |
           git config --global user.name "GitHub Actions"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-      - name: Apply all Weaver patches
+      - name: Apply Weaver patches
+        if: steps.filter.outputs.run_build == 'true'
         run: |
           for attempt in 1 2 3; do
             ./gradlew applyAllPatches && break
@@ -49,16 +113,14 @@ jobs:
             sleep $((attempt * 15))
           done
 
-      - name: Run API and Haybale unit tests
+      - name: Run API tests, HaybaleTestSuite, and build Paperclip + test plugins
+        if: steps.filter.outputs.run_build == 'true'
         run: |
           for attempt in 1 2 3; do
-            ./gradlew :canvas-api:test && ./gradlew :canvas-server:test --tests "io.haybale.haybale.HaybaleTestSuite" && break
+            ./gradlew :canvas-api:test :canvas-server:test --tests "io.haybale.haybale.HaybaleTestSuite" && break
             if [ "$attempt" -eq 3 ]; then exit 1; fi
             sleep $((attempt * 15))
           done
-
-      - name: Build Paperclip and integration test plugins
-        run: |
           for attempt in 1 2 3; do
             ./gradlew createPaperclipJar :haybale-compat-test-plugin:jar :haybale-legacy-test-plugin:jar --no-configuration-cache && break
             if [ "$attempt" -eq 3 ]; then exit 1; fi
@@ -66,7 +128,46 @@ jobs:
           done
 
       - name: Run live multi-region integration suite
+        if: steps.filter.outputs.run_build == 'true'
         run: bash ./scripts/run-integration-tests.sh
+
+      - name: Package release assets
+        if: steps.meta.outputs.is_release == 'true'
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          mkdir -p release
+          SRC="$(ls canvas-server/build/libs/haybale-*.jar | grep -v bundler | head -n 1)"
+          OUT="release/haybale-${VERSION}.jar"
+          cp "$SRC" "$OUT"
+          (cd release && sha256sum "haybale-${VERSION}.jar" > "haybale-${VERSION}.jar.sha256")
+
+      - name: Publish GitHub Release
+        if: steps.meta.outputs.is_release == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Haybale ${{ github.ref_name }}"
+          prerelease: ${{ steps.meta.outputs.prerelease }}
+          generate_release_notes: true
+          files: |
+            release/haybale-*.jar
+            release/haybale-*.jar.sha256
+
+      - name: Notify Discord on Release
+        if: success() && steps.meta.outputs.is_release == 'true'
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then exit 0; fi
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          RELEASE_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          PAYLOAD="$(jq -n \
+            --arg title "Haybale ${TAG} Released" \
+            --arg desc "New Paperclip server build \`haybale-${VERSION}.jar\` (\`${SHORT_SHA}\`) is now live on GitHub Releases." \
+            --arg url "$RELEASE_URL" \
+            '{embeds: [{title: $title, description: $desc, url: $url, color: 16436245}]}')"
+          curl -fsS -H "Content-Type: application/json" -d "$PAYLOAD" "$DISCORD_WEBHOOK_URL" || true
 
       - name: Notify Discord on CI failure
         if: failure()
@@ -81,84 +182,4 @@ jobs:
             --arg desc "Build, unit tests, or live integration suite failed on \`${SHORT_SHA}\`." \
             --arg url "$RUN_URL" \
             '{embeds: [{title: $title, description: $desc, url: $url, color: 15680580}]}')"
-          curl -fsS -H "Content-Type: application/json" -d "$PAYLOAD" "$DISCORD_WEBHOOK_URL" || true
-
-  release:
-    name: Package & Publish Server JAR
-    needs: test
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Set up Java 25
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "25"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Configure Git identity for Weaver patches
-        run: |
-          git config --global user.name "GitHub Actions"
-          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
-
-      - name: Parse Paper-style build number and build JAR
-        id: package
-        run: |
-          TAG="${GITHUB_REF_NAME}"
-          VERSION="${TAG#v}"
-          BUILD_NUM="${VERSION##*-}"
-          if [[ "$BUILD_NUM" =~ ^[0-9]+$ ]]; then
-            export BUILD_NUMBER="$BUILD_NUM"
-          fi
-          export BUILD_STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          for attempt in 1 2 3; do
-            ./gradlew applyAllPatches && ./gradlew createPaperclipJar --no-configuration-cache && break
-            if [ "$attempt" -eq 3 ]; then exit 1; fi
-            sleep $((attempt * 15))
-          done
-          mkdir -p release
-          SRC="$(ls canvas-server/build/libs/haybale-*.jar | grep -v bundler | head -n 1)"
-          OUT="release/haybale-${VERSION}.jar"
-          cp "$SRC" "$OUT"
-          (cd release && sha256sum "haybale-${VERSION}.jar" > "haybale-${VERSION}.jar.sha256")
-          if [[ "$TAG" == *-alpha* || "$TAG" == *-beta* || "$TAG" == *-rc* ]]; then
-            echo "prerelease=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "prerelease=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          name: "Haybale ${{ github.ref_name }}"
-          prerelease: ${{ steps.package.outputs.prerelease }}
-          generate_release_notes: true
-          files: |
-            release/haybale-*.jar
-            release/haybale-*.jar.sha256
-
-      - name: Notify Discord on Release
-        if: success()
-        env:
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-        run: |
-          if [ -z "$DISCORD_WEBHOOK_URL" ]; then exit 0; fi
-          TAG="${GITHUB_REF_NAME}"
-          VERSION="${TAG#v}"
-          RELEASE_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
-          SHORT_SHA="${GITHUB_SHA::7}"
-          PAYLOAD="$(jq -n \
-            --arg title "Haybale ${TAG} Released" \
-            --arg desc "New Paperclip server build \`haybale-${VERSION}.jar\` (\`${SHORT_SHA}\`) is now live on GitHub Releases." \
-            --arg url "$RELEASE_URL" \
-            '{embeds: [{title: $title, description: $desc, url: $url, color: 16436245}]}')"
           curl -fsS -H "Content-Type: application/json" -d "$PAYLOAD" "$DISCORD_WEBHOOK_URL" || true
