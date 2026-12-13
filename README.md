@@ -5,6 +5,7 @@
   <p>
     <a href="https://github.com/realpeyaj/Haybale/releases"><img src="https://img.shields.io/github/v/release/realpeyaj/Haybale?include_prereleases&label=release&color=ca8a04" alt="Release" /></a>
     <a href="https://github.com/realpeyaj/Haybale/actions"><img src="https://img.shields.io/github/actions/workflow/status/realpeyaj/Haybale/haybale-ci-release.yml?branch=main&label=CI" alt="CI Status" /></a>
+    <a href="https://discord.gg/hZAaKgrHAW"><img src="https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white" alt="Discord" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL-3.0" /></a>
   </p>
 </div>

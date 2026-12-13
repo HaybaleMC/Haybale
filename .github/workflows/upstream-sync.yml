@@ -1,0 +1,257 @@
+name: Upstream Canvas Sync
+
+on:
+  schedule:
+    # Weekly check every Monday at 06:00 UTC
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      upstream_branch:
+        description: "Upstream CraftCanvasMC/Canvas branch to sync"
+        required: false
+        default: "main"
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: haybale-upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync Upstream Canvas
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Haybale
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Configure Git and fetch upstream Canvas
+        id: fetch
+        env:
+          UPSTREAM_BRANCH: ${{ inputs.upstream_branch || 'main' }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git remote add upstream https://github.com/CraftCanvasMC/Canvas.git
+          git fetch upstream "${UPSTREAM_BRANCH}"
+
+          BEHIND_COUNT="$(git rev-list --count "HEAD..upstream/${UPSTREAM_BRANCH}")"
+          SHORT_SHA="$(git rev-parse --short "upstream/${UPSTREAM_BRANCH}")"
+          echo "behind_count=${BEHIND_COUNT}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "branch_name=chore/upstream-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+
+          if [ "$BEHIND_COUNT" -eq 0 ]; then
+            echo "Already up to date with CraftCanvasMC/Canvas (${UPSTREAM_BRANCH} @ ${SHORT_SHA})."
+            exit 0
+          fi
+
+          echo "Found ${BEHIND_COUNT} new upstream commit(s) up to ${SHORT_SHA}:"
+          git log --oneline "HEAD..upstream/${UPSTREAM_BRANCH}"
+
+      - name: Attempt merge preserving Haybale branding files
+        id: merge
+        if: steps.fetch.outputs.behind_count != '0'
+        env:
+          UPSTREAM_BRANCH: ${{ inputs.upstream_branch || 'main' }}
+          BRANCH_NAME: ${{ steps.fetch.outputs.branch_name }}
+          SHORT_SHA: ${{ steps.fetch.outputs.short_sha }}
+        run: |
+          git checkout -B "${BRANCH_NAME}"
+
+          set +e
+          git merge --no-commit --no-ff "upstream/${UPSTREAM_BRANCH}"
+          MERGE_EXIT=$?
+          set -e
+
+          # Always keep Haybale-owned community/branding/workflow files intact on merge conflicts
+          HAYBALE_OWNED=(
+            "README.md"
+            "CONTRIBUTING.md"
+            "SECURITY.md"
+            "CHANGELOG.md"
+            ".gitattributes"
+            ".gitignore"
+            ".github/ISSUE_TEMPLATE/config.yml"
+            ".github/ISSUE_TEMPLATE/bug-or-incompat.yml"
+            ".github/ISSUE_TEMPLATE/crash-or-error.yml"
+            ".github/ISSUE_TEMPLATE/feature.yml"
+            ".github/workflows/haybale-ci-release.yml"
+            ".github/workflows/upstream-sync.yml"
+          )
+          for f in "${HAYBALE_OWNED[@]}"; do
+            if git ls-files -u -- "$f" | grep -q .; then
+              git checkout --ours -- "$f"
+              git add -- "$f"
+            fi
+          done
+
+          # Keep trimmed Canvas-only repo files removed
+          TRIMMED_UPSTREAM=(
+            "DOCS.md"
+            "REVIEWING.md"
+            "AI_POLICY.md"
+            "canvas_title.png"
+            ".github/FUNDING.yml"
+            ".github/workflows/test-pr.yml"
+          )
+          for f in "${TRIMMED_UPSTREAM[@]}"; do
+            git rm -f --ignore-unmatch -- "$f" >/dev/null 2>&1 || true
+          done
+
+          REMAINING="$(git ls-files -u | awk '{print $4}' | sort -u)"
+          if [ -n "$REMAINING" ]; then
+            echo "merged=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "conflicts<<EOF"
+              echo "$REMAINING"
+              echo "EOF"
+            } >> "$GITHUB_OUTPUT"
+            git merge --abort
+            exit 0
+          fi
+
+          if [ "$MERGE_EXIT" -ne 0 ] || [ -n "$(git status --porcelain)" ]; then
+            git commit --no-edit -m "chore(upstream): sync Canvas ${SHORT_SHA}"
+          fi
+          echo "merged=true" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Java 25
+        if: steps.merge.outputs.merged == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle
+        if: steps.merge.outputs.merged == 'true'
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Verify Weaver patches and Haybale unit tests
+        id: verify
+        if: steps.merge.outputs.merged == 'true'
+        run: |
+          set +e
+          PATCH_OK="false"
+          TEST_OK="false"
+
+          for attempt in 1 2 3; do
+            ./gradlew applyAllPatches && PATCH_OK="true" && break
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 15)); fi
+          done
+
+          if [ "$PATCH_OK" = "true" ]; then
+            for attempt in 1 2 3; do
+              ./gradlew :canvas-api:test && ./gradlew :canvas-server:test --tests "io.haybale.haybale.HaybaleTestSuite" && TEST_OK="true" && break
+              if [ "$attempt" -lt 3 ]; then sleep $((attempt * 15)); fi
+            done
+          fi
+
+          echo "patches_ok=${PATCH_OK}" >> "$GITHUB_OUTPUT"
+          echo "tests_ok=${TEST_OK}" >> "$GITHUB_OUTPUT"
+
+      - name: Push sync branch and open Pull Request
+        id: pr
+        if: steps.merge.outputs.merged == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPSTREAM_BRANCH: ${{ inputs.upstream_branch || 'main' }}
+          BRANCH_NAME: ${{ steps.fetch.outputs.branch_name }}
+          SHORT_SHA: ${{ steps.fetch.outputs.short_sha }}
+          BEHIND_COUNT: ${{ steps.fetch.outputs.behind_count }}
+          PATCHES_OK: ${{ steps.verify.outputs.patches_ok }}
+          TESTS_OK: ${{ steps.verify.outputs.tests_ok }}
+        run: |
+          if ! git push --force-with-lease origin "${BRANCH_NAME}"; then
+            echo "push_failed=true" >> "$GITHUB_OUTPUT"
+            echo "Push rejected (likely because upstream modified .github/workflows/*, which GITHUB_TOKEN cannot push)."
+            exit 0
+          fi
+          echo "push_failed=false" >> "$GITHUB_OUTPUT"
+
+          COMMITS="$(git log --oneline "origin/main..upstream/${UPSTREAM_BRANCH}" | head -n 30)"
+          DRAFT_FLAG=""
+          STATUS_LINE="Weaver patches applied cleanly and unit tests passed."
+          if [ "$PATCHES_OK" != "true" ] || [ "$TESTS_OK" != "true" ]; then
+            DRAFT_FLAG="--draft"
+            STATUS_LINE="Merged cleanly in Git, but Weaver patch application (\`patches_ok=${PATCHES_OK}\`) or unit tests (\`tests_ok=${TESTS_OK}\`) need manual follow-up."
+          fi
+
+          BODY="$(cat <<EOF
+          Automated upstream sync from \`CraftCanvasMC/Canvas@${SHORT_SHA}\` (${BEHIND_COUNT} new commit(s)).
+
+          **Verification:** ${STATUS_LINE}
+
+          ### Incoming Upstream Commits
+          \`\`\`text
+          ${COMMITS}
+          \`\`\`
+
+          ### Reviewer Checklist
+          - [ ] Confirm zero unintended changes to upstream Canvas \`base/\`, \`files/\`, or \`sources/\` patches
+          - [ ] Rebuild Haybale feature patches if needed (\`--max-workers=1\`)
+          - [ ] Run live integration suite (\`scripts/run-integration-tests.ps1\`)
+          - [ ] Record upstream sync under \`## [Unreleased]\` in \`CHANGELOG.md\`
+          EOF
+          )"
+
+          EXISTING_PR="$(gh pr list --head "${BRANCH_NAME}" --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$EXISTING_PR" ]; then
+            gh pr edit "$EXISTING_PR" --body "$BODY"
+          else
+            gh pr create \
+              --base main \
+              --head "${BRANCH_NAME}" \
+              --title "chore(upstream): sync Canvas ${SHORT_SHA}" \
+              --body "$BODY" \
+              ${DRAFT_FLAG}
+          fi
+
+      - name: Notify via GitHub Issue when manual sync is required
+        if: steps.fetch.outputs.behind_count != '0' && (steps.merge.outputs.merged == 'false' || steps.pr.outputs.push_failed == 'true')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPSTREAM_BRANCH: ${{ inputs.upstream_branch || 'main' }}
+          SHORT_SHA: ${{ steps.fetch.outputs.short_sha }}
+          BEHIND_COUNT: ${{ steps.fetch.outputs.behind_count }}
+          CONFLICTS: ${{ steps.merge.outputs.conflicts || '.github/workflows/* (requires local push)' }}
+        run: |
+          COMMITS="$(git log --oneline "HEAD..upstream/${UPSTREAM_BRANCH}" | head -n 30)"
+          TITLE="Upstream Canvas sync (${SHORT_SHA}) requires manual conflict resolution"
+          BODY="$(cat <<EOF
+          \`CraftCanvasMC/Canvas\` (\`${UPSTREAM_BRANCH}\`) is **${BEHIND_COUNT} commit(s)** ahead at \`${SHORT_SHA}\`, and an automated merge hit conflicts in non-branding files.
+
+          ### Conflicting Files
+          \`\`\`text
+          ${CONFLICTS}
+          \`\`\`
+
+          ### Incoming Upstream Commits
+          \`\`\`text
+          ${COMMITS}
+          \`\`\`
+
+          ### Local Resolution Steps
+          \`\`\`powershell
+          git fetch upstream
+          git checkout -b chore/upstream-${SHORT_SHA}
+          git merge upstream/${UPSTREAM_BRANCH}
+          # Resolve conflicts (keep Haybale's features/ patches and community docs)
+          .\gradlew.bat applyAllPatches
+          .\gradlew.bat :canvas-server:rebuildAllServerFeaturePatches --max-workers=1
+          \`\`\`
+          EOF
+          )"
+
+          EXISTING_ISSUE="$(gh issue list --state open --search "Upstream Canvas sync (${SHORT_SHA}) in:title" --json number --jq '.[0].number // empty')"
+          if [ -z "$EXISTING_ISSUE" ]; then
+            gh issue create --title "$TITLE" --body "$BODY"
+          fi

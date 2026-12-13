@@ -2,17 +2,13 @@
 
 ## Supported Versions
 
-Please view our [LTS policy](https://docs.canvasmc.io/canvas/lts/)
+Haybale currently supports the latest `v26.3-<build>` release for **Minecraft 26.3** built from the `main` branch.
 
 ## Reporting a Vulnerability
 
-For bugs like behavior oddities and crashes and server errors, please use the issue tracker. Reporting things
-privately in our discord is only for severe vulnerabilities like force-op exploits and mass duplication bugs, etc.
+- **Regular bugs, plugin incompatibilities, and stack traces:** Please open a public [GitHub Issue](https://github.com/realpeyaj/Haybale/issues/new/choose).
+- **Severe security vulnerabilities** (such as remote code execution, permission/op bypasses, duplication exploits, or server crash exploits): **Do not disclose details publicly.** Instead, please report them privately using one of:
+  1. [GitHub Private Vulnerability Reporting](https://github.com/realpeyaj/Haybale/security/advisories/new) on this repository (preferred), or
+  2. Contacting the maintainer privately via the [Haybale Discord](https://discord.gg/hZAaKgrHAW) without posting exploit details in public channels.
 
-To report a vulnerability, please open a post in our [discord server](https://discord.gg/uM7eC7rBrW) in the
-[#bug-support forum](https://discord.com/channels/1168986665038127205/1511222824511995994) requesting to
-speak privately about an exploit or vulnerability you discovered. Please do **not** describe this exploit in your
-post and provide as little information as possible publicly. By doing that, the exploit has less chance of
-getting found by others who will abuse this exploit in other production servers. Once in contact privately with
-one of our staff, please provide us with as much information you can about the exploit and we will try and
-prioritize a patch ASAP and will do so as discretely as possible.
+Please include your `/haybale version` output, reproduction steps, and any relevant stack traces so we can verify and patch the issue quickly.
