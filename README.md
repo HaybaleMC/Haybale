@@ -154,6 +154,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-benchmarks.ps1 -ServerJar
 
 ## Documentation
 
+- [Pterodactyl Egg (`egg-haybale.json`)](docs/pterodactyl/egg-haybale.json)
 - [Development, Patch & Release Guidelines](docs/DEVELOPMENT_GUIDELINES.md)
 - [Changelog](CHANGELOG.md)
 - [Compatibility & Integration Testing Matrix](docs/COMPATIBILITY_MATRIX.md)
