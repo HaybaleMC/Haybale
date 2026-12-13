@@ -8,10 +8,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+---
+
+## [26.3-4] - 2026-12-13
+
 ### Added
 - **Per-Bridge Config Toggles (`HB-02` / `HB-05`):** Added optional, backward-compatible `compatibility.bridges` booleans (`legacy-teleport-async`, `global-world-time-weather`, `off-region-tps-fallback`, all defaulting to `true` and hot-reloadable via `/haybale compatibility reload`), isolated patch `0009-HB-05-Configurable-Off-Region-TPS-Fallback.patch`, and bridge status display in `/haybale compatibility`.
 - **Diagnostics Support Export (`HB-06`):** Added `/haybale diagnostics report` (permission `haybale.command.diagnostics.report`) to export a paste-ready plain-text diagnostics snapshot asynchronously to `logs/haybale-diagnostics-<timestamp>.txt`.
-- **CI Live Multi-Region Integration Runner:** Added `scripts/run-integration-tests.sh`, `.github/PULL_REQUEST_TEMPLATE.md`, and wired the 12-check live Paperclip integration suite into `.github/workflows/haybale-ci-release.yml`.
+- **CI Live Multi-Region Integration Runner & Discord Notifications:** Added `scripts/run-integration-tests.sh`, `.github/PULL_REQUEST_TEMPLATE.md`, wired the 12-check live Paperclip integration suite into `.github/workflows/haybale-ci-release.yml`, and added optional secret-backed Discord webhook embeds (`DISCORD_WEBHOOK_URL`) for releases, CI failures, and upstream Canvas syncs.
 
 ### Changed
 - **Organization Migration (`HaybaleMC`):** Updated repository, manifest `Brand-Website`, `HaybaleVersionFetcher`, README, security policy, issue templates, and docs to `https://github.com/HaybaleMC/Haybale`.
