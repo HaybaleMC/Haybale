@@ -146,6 +146,12 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-benchmarks.ps1 -ServerJar
 
 ---
 
+## bStats
+
+[![bStats](https://bstats.org/signatures/server-implementation/Haybale.svg)](https://bstats.org/plugin/server-implementation/Haybale/36031)
+
+---
+
 ## Documentation
 
 - [Development, Patch & Release Guidelines](docs/DEVELOPMENT_GUIDELINES.md)
