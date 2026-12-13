@@ -68,6 +68,21 @@ jobs:
       - name: Run live multi-region integration suite
         run: bash ./scripts/run-integration-tests.sh
 
+      - name: Notify Discord on CI failure
+        if: failure()
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then exit 0; fi
+          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          PAYLOAD="$(jq -n \
+            --arg title "Haybale CI Failed (${GITHUB_REF_NAME})" \
+            --arg desc "Build, unit tests, or live integration suite failed on \`${SHORT_SHA}\`." \
+            --arg url "$RUN_URL" \
+            '{embeds: [{title: $title, description: $desc, url: $url, color: 15680580}]}')"
+          curl -fsS -H "Content-Type: application/json" -d "$PAYLOAD" "$DISCORD_WEBHOOK_URL" || true
+
   release:
     name: Package & Publish Server JAR
     needs: test
@@ -130,3 +145,20 @@ jobs:
           files: |
             release/haybale-*.jar
             release/haybale-*.jar.sha256
+
+      - name: Notify Discord on Release
+        if: success()
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then exit 0; fi
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          RELEASE_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          PAYLOAD="$(jq -n \
+            --arg title "Haybale ${TAG} Released" \
+            --arg desc "New Paperclip server build \`haybale-${VERSION}.jar\` (\`${SHORT_SHA}\`) is now live on GitHub Releases." \
+            --arg url "$RELEASE_URL" \
+            '{embeds: [{title: $title, description: $desc, url: $url, color: 16436245}]}')"
+          curl -fsS -H "Content-Type: application/json" -d "$PAYLOAD" "$DISCORD_WEBHOOK_URL" || true

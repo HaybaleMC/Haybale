@@ -255,3 +255,30 @@ jobs:
           if [ -z "$EXISTING_ISSUE" ]; then
             gh issue create --title "$TITLE" --body "$BODY"
           fi
+
+      - name: Notify Discord on Upstream Canvas Update
+        if: steps.fetch.outputs.behind_count != '0'
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          SHORT_SHA: ${{ steps.fetch.outputs.short_sha }}
+          BEHIND_COUNT: ${{ steps.fetch.outputs.behind_count }}
+          MERGED: ${{ steps.merge.outputs.merged }}
+          PATCHES_OK: ${{ steps.verify.outputs.patches_ok }}
+          TESTS_OK: ${{ steps.verify.outputs.tests_ok }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then exit 0; fi
+          RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ "$MERGED" = "true" ]; then
+            DESC="Opened sync PR for \`CraftCanvasMC/Canvas@${SHORT_SHA}\` (${BEHIND_COUNT} commit(s)). patches_ok=\`${PATCHES_OK}\`, tests_ok=\`${TESTS_OK}\`."
+            COLOR=3447003
+          else
+            DESC="\`CraftCanvasMC/Canvas@${SHORT_SHA}\` (${BEHIND_COUNT} commit(s)) has conflicts requiring manual resolution."
+            COLOR=16098851
+          fi
+          PAYLOAD="$(jq -n \
+            --arg title "Upstream Canvas Sync (${SHORT_SHA})" \
+            --arg desc "$DESC" \
+            --arg url "$RUN_URL" \
+            --argjson color "$COLOR" \
+            '{embeds: [{title: $title, description: $desc, url: $url, color: $color}]}')"
+          curl -fsS -H "Content-Type: application/json" -d "$PAYLOAD" "$DISCORD_WEBHOOK_URL" || true
