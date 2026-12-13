@@ -84,7 +84,7 @@ Use short-lived topic branches off `main` for every change:
 
 ## 5. Workflow: Updating Upstream Canvas / Minecraft
 
-Keep `upstream` pointing to `https://github.com/CraftCanvasMC/Canvas.git` and `origin` pointing to `https://github.com/realpeyaj/Haybale.git`.
+Keep `upstream` pointing to `https://github.com/CraftCanvasMC/Canvas.git` and `origin` pointing to `https://github.com/HaybaleMC/Haybale.git`.
 
 1. Fetch upstream:
    ```powershell

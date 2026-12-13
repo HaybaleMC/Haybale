@@ -3,8 +3,8 @@
   <h1>Haybale</h1>
   <p>A region-threaded Minecraft server fork of <a href="https://github.com/CraftCanvasMC/Canvas">Canvas</a> (Folia / Paper) focused on practical plugin compatibility and diagnostics without weakening region-threading safety.</p>
   <p>
-    <a href="https://github.com/realpeyaj/Haybale/releases"><img src="https://img.shields.io/github/v/release/realpeyaj/Haybale?include_prereleases&label=release&color=ca8a04" alt="Release" /></a>
-    <a href="https://github.com/realpeyaj/Haybale/actions"><img src="https://img.shields.io/github/actions/workflow/status/realpeyaj/Haybale/haybale-ci-release.yml?branch=main&label=CI" alt="CI Status" /></a>
+    <a href="https://github.com/HaybaleMC/Haybale/releases"><img src="https://img.shields.io/github/v/release/HaybaleMC/Haybale?include_prereleases&label=release&color=ca8a04" alt="Release" /></a>
+    <a href="https://github.com/HaybaleMC/Haybale/actions"><img src="https://img.shields.io/github/actions/workflow/status/HaybaleMC/Haybale/haybale-ci-release.yml?branch=main&label=CI" alt="CI Status" /></a>
     <a href="https://discord.gg/hZAaKgrHAW"><img src="https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white" alt="Discord" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL-3.0" /></a>
   </p>
@@ -78,6 +78,11 @@ compatibility:
     legacy-sync-mode: CALLER_REGION_OR_GLOBAL # REJECT | CALLER_REGION_OR_REJECT | CALLER_REGION_OR_EXPLICIT_GLOBAL | CALLER_REGION_OR_GLOBAL | EXPLICIT_GLOBAL_ONLY
     global-sync-approved-plugins: []
 
+  bridges:
+    legacy-teleport-async: true
+    global-world-time-weather: true
+    off-region-tps-fallback: true
+
   diagnostics:
     record-runtime-failures: true
     max-failure-samples-per-plugin: 25
@@ -98,6 +103,7 @@ All operator commands live under `/haybale` (permission `haybale.command.<subcom
 | `/haybale compatibility reload` | Reloads `config/haybale.yml` at runtime (invalid YAML preserves the active policy). |
 | `/haybale compatibility clear` | Resets recorded failure counters and samples without restarting, keeping plugin evaluations (`haybale.command.compatibility.clear`). |
 | `/haybale diagnostics` | Active region scheduler backend, heap/CPU stats, categorized failures, and top failing plugins. |
+| `/haybale diagnostics report` | Exports a paste-ready plain-text diagnostics snapshot to `logs/haybale-diagnostics-<timestamp>.txt` (`haybale.command.diagnostics.report`). |
 
 ---
 

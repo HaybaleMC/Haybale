@@ -11,9 +11,9 @@ body:
       label: Before submitting
       description: If you are unsure whether this is a Haybale or plugin issue, feel free to ask on the [Haybale Discord](https://discord.gg/hZAaKgrHAW).
       options:
-        - label: I'm using the latest release from [Haybale Releases](https://github.com/realpeyaj/Haybale/releases).
+        - label: I'm using the latest release from [Haybale Releases](https://github.com/HaybaleMC/Haybale/releases).
           required: true
-        - label: I searched [existing open issues](https://github.com/realpeyaj/Haybale/issues) to confirm this isn't already reported.
+        - label: I searched [existing open issues](https://github.com/HaybaleMC/Haybale/issues) to confirm this isn't already reported.
           required: true
 
   - type: textarea

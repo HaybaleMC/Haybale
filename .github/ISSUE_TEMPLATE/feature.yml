@@ -10,9 +10,9 @@ body:
       label: Before submitting
       description: Note that Haybale will never disable or weaken Folia/Canvas `TickThread` or `RegionizedServer` safety checks. You can also discuss ideas on the [Haybale Discord](https://discord.gg/hZAaKgrHAW).
       options:
-        - label: I confirmed this feature isn't already present in the latest [Haybale release](https://github.com/realpeyaj/Haybale/releases).
+        - label: I confirmed this feature isn't already present in the latest [Haybale release](https://github.com/HaybaleMC/Haybale/releases).
           required: true
-        - label: I searched [existing issues](https://github.com/realpeyaj/Haybale/issues) for similar requests.
+        - label: I searched [existing issues](https://github.com/HaybaleMC/Haybale/issues) for similar requests.
           required: true
 
   - type: textarea

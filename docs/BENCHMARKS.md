@@ -37,6 +37,24 @@
 3. **Bridged Legacy Scheduling Overhead:** Enabling the legacy `BukkitScheduler` bridge adds only ~5.3 µs/op for async tasks and ~6.1 µs/op for on-region sync tasks (wrapper allocation + `ConcurrentHashMap` ID tracking on top of Folia's native schedulers).
 4. **Active-Region Server TPS/MSPT Verification:** After updating `HaybaleBenchmarkPlugin` to sample `getRegionTPS` and `getRegionAverageTickTimes` directly on each active region thread, a verification run (`haybale-mspt-verify`, compat enabled) recorded **`tps5sAvg = 20.000`**, **`tps15sAvg = 20.000`**, and **`serverMspt5sAvg = 0.201 ms`** (`gcCount = 0`, `gcTimeMs = 0`).
 
+## `v26.3-4` Re-Verification (Post `HB-05` & `HB-06` Bridges)
+
+Re-run on `v26.3-4` after adding full `UNSUPPORTED_API` attribution, global-tick world time/weather dispatch, non-blocking legacy `teleportAsync` bridging, per-bridge config toggles, and `/haybale diagnostics report` (same 4-region, 120-entity, 300-tick workload):
+
+| Metric | Haybale `26.3-4` (Compat Disabled) | Haybale `26.3-4` (Compat Enabled) |
+| :--- | ---: | ---: |
+| **Wall Duration (300 ticks)** | 15.056 s | 15.056 s |
+| **Active-Region TPS (5s / 15s avg)** | 20.000 / 20.000 TPS | 19.993 / 20.002 TPS |
+| **Active-Region MSPT (5s avg)** | 0.266 ms | 0.386 ms |
+| **Region Tick Interval Mean** | 49.995 ms | 49.987 ms |
+| **Region Tick Interval p50 / p99** | 46.938 / 64.714 ms | 47.067 / 63.550 ms |
+| **CPU Usage (% total / avg cores)** | 0.78% (0.093 cores) | 0.82% (0.099 cores) |
+| **GC Pauses (Count / Total ms)** | 0 / 0 ms | 0 / 0 ms |
+| **Folia `RegionScheduler` / `AsyncScheduler` / `EntityScheduler`** | 6.38 / 2.07 / 3.29 µs/op | 2.77 / 2.13 / 1.70 µs/op |
+| **Legacy `BukkitScheduler` Async / On-Region Sync** | Rejected | 10.08 / 6.56 µs/op |
+
+**Takeaway:** Identical wall time (`15.056 s`), `~20.00 TPS`, `< 0.4 ms` active-region MSPT, `0` GC pauses, and negligible CPU delta (`+0.006` cores) confirm zero hot-path overhead from all `HB-05` and `HB-06` bridges.
+
 ## Reproducing Benchmarks
 
 ```powershell

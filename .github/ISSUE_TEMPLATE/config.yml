@@ -4,8 +4,8 @@ contact_links:
     url: https://discord.gg/hZAaKgrHAW
     about: Ask setup, configuration, plugin testing, and general Haybale questions on Discord.
   - name: Security Vulnerability
-    url: https://github.com/realpeyaj/Haybale/security/advisories/new
+    url: https://github.com/HaybaleMC/Haybale/security/advisories/new
     about: Privately report severe exploits or security vulnerabilities without public disclosure.
   - name: Compatibility Matrix & Docs
-    url: https://github.com/realpeyaj/Haybale/blob/main/docs/COMPATIBILITY_MATRIX.md
+    url: https://github.com/HaybaleMC/Haybale/blob/main/docs/COMPATIBILITY_MATRIX.md
     about: Check tested plugins and Haybale documentation before opening an issue.

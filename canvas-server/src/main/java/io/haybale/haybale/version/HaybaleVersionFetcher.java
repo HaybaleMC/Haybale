@@ -55,8 +55,8 @@ public final class HaybaleVersionFetcher implements VersionFetcher {
             ? impl.brandVendor().orElse("Haybale")
             : "Haybale";
         final String website = buildInfo instanceof ServerBuildInfoImpl impl
-            ? impl.brandWebsite().orElse("https://github.com/realpeyaj/Haybale")
-            : "https://github.com/realpeyaj/Haybale";
+            ? impl.brandWebsite().orElse("https://github.com/HaybaleMC/Haybale")
+            : "https://github.com/HaybaleMC/Haybale";
 
         final Component brandHover = Component.textOfChildren(
             text(buildInfo.brandName(), HEADER, TextDecoration.BOLD),

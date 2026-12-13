@@ -58,7 +58,7 @@ class HaybaleBrandingTest {
             Optional.of("main"),
             Optional.of("abc1234"),
             Optional.of("Haybale"),
-            Optional.of("https://github.com/realpeyaj/Haybale"),
+            Optional.of("https://github.com/HaybaleMC/Haybale"),
             "[]"
         );
 

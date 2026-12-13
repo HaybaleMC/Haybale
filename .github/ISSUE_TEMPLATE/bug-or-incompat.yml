@@ -10,9 +10,9 @@ body:
       label: Before submitting
       description: Please check the boxes below. For quick help or questions, join the [Haybale Discord](https://discord.gg/hZAaKgrHAW).
       options:
-        - label: I'm using the latest release from [Haybale Releases](https://github.com/realpeyaj/Haybale/releases).
+        - label: I'm using the latest release from [Haybale Releases](https://github.com/HaybaleMC/Haybale/releases).
           required: true
-        - label: I checked [existing open issues](https://github.com/realpeyaj/Haybale/issues) and the [Compatibility Matrix](https://github.com/realpeyaj/Haybale/blob/main/docs/COMPATIBILITY_MATRIX.md) to avoid duplicates.
+        - label: I checked [existing open issues](https://github.com/HaybaleMC/Haybale/issues) and the [Compatibility Matrix](https://github.com/HaybaleMC/Haybale/blob/main/docs/COMPATIBILITY_MATRIX.md) to avoid duplicates.
           required: true
 
   - type: textarea

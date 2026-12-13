@@ -5,7 +5,7 @@
 - **Minecraft / API Target:** `26.3` (Paper `d03ab77e914d61aa060b81646b40ac4221391ba9`)
 - **Toolchain:** Java 25, Gradle 9.9.3, Weaver 2.5.3
 - **License:** GPL-3.0 (preserving all upstream notices in `canvas-server/src/main/resources/META-INF/licenses/`)
-- **Release History:** See [CHANGELOG.md](../CHANGELOG.md) and [GitHub Releases](https://github.com/realpeyaj/Haybale/releases) (`v26.3-1`+)
+- **Release History:** See [CHANGELOG.md](../CHANGELOG.md) and [GitHub Releases](https://github.com/HaybaleMC/Haybale/releases) (`v26.3-1`+)
 
 ---
 
@@ -18,8 +18,8 @@
 | **HB-02** | Standalone `config/haybale.yml` loader (`SafeConstructor`), zero-config defaults (`ALLOW_UNMARKED` + `CALLER_REGION_OR_GLOBAL`), `strictFallback()` lockdown on malformed YAML, deterministic policy evaluator, thread-safe `HaybaleCompatibilityRegistry`, early `Main.java` init | `HaybaleCompatibilityPolicyTest` (6/6) |
 | **HB-03** | `HaybalePluginLoadGate` wired into `PaperPluginProviderFactory`, `SpigotPluginProviderFactory`, and `CraftMagicNumbers#checkSupported` (honest `isFoliaSupported()`, `blocked-plugins` + `provides` checks, `STRICT` / `EXPERIMENTAL` / `ALLOW_UNMARKED`) | `HaybalePluginLoadingTest` (6/6) |
 | **HB-04** | `HaybaleLegacySchedulerBridge` wired into `CraftScheduler` & `PaperPluginInstanceManager#disablePlugin` (safe async bridge to `FoliaAsyncScheduler`, 5 ownership-aware sync policies, safe cancellation) | `HaybaleLegacySchedulerBridgeTest` (7/7) |
-| **HB-05** | Multi-region synchronized `MetadataStoreBase`, atomic `PermissibleBase` snapshots + Folia timed attachments, strict `CraftServer#dispatchCommand` ownership validation, real `getTickTimes()` samples + safe off-region `getTPS()` / `getAverageTickTime()` fallback, global-tick `CraftWorld` time/weather dispatch bridge, and non-blocking `CraftEntity` / `CraftPlayer` `teleport` -> `teleportAsync` bridge | `HaybaleApiCompatibilityTest` (4/4), `:canvas-api:test` (481/481) |
-| **HB-06** | Zero-happy-path-overhead `HaybaleFailureAttribution` (`StackWalker` + `ConfiguredPluginClassLoader`) on `TickThread`, `RegionizedServer#ensureGlobalTickThread`, `PaperEventManager`, and Folia/Canvas `UnsupportedOperationException` stubs; post-enable startup compatibility summary; `/haybale compatibility` (`plugins`, `inspect`, `reload`, `clear`) and `/haybale diagnostics` | `HaybaleDiagnosticsTest` (6/6) |
+| **HB-05** | Multi-region synchronized `MetadataStoreBase`, atomic `PermissibleBase` snapshots + Folia timed attachments, strict `CraftServer#dispatchCommand` ownership validation, real `getTickTimes()` samples + configurable off-region `getTPS()` / `getAverageTickTime()` fallback, global-tick `CraftWorld` time/weather dispatch bridge, and non-blocking `CraftEntity` / `CraftPlayer` `teleport` -> `teleportAsync` bridge (all per-bridge toggleable in `config/haybale.yml`) | `HaybaleApiCompatibilityTest` (4/4), `:canvas-api:test` (481/481) |
+| **HB-06** | Zero-happy-path-overhead `HaybaleFailureAttribution` (`StackWalker` + `ConfiguredPluginClassLoader`) on `TickThread`, `RegionizedServer#ensureGlobalTickThread`, `PaperEventManager`, and Folia/Canvas `UnsupportedOperationException` stubs; post-enable startup compatibility summary; `/haybale compatibility` (`plugins`, `inspect`, `reload`, `clear`) and `/haybale diagnostics` (`report`) | `HaybaleDiagnosticsTest` (7/7) |
 | **HB-07** | Auto-discovered `haybale-compat-test-plugin` + `haybale-legacy-test-plugin`, headless Paperclip runners (`scripts/run-integration-tests.ps1` & `scripts/run-integration-tests.sh`), wired into CI, plus [COMPATIBILITY_MATRIX.md](COMPATIBILITY_MATRIX.md) | 12/12 live multi-region Paperclip integration checks (`T01`–`T11`) + startup summary verification |
 | **HB-08** | Pure Paper/Folia `haybale-benchmark-plugin`, `scripts/run-benchmarks.ps1`, 3-way comparison (Original Canvas vs. Haybale disabled vs. Haybale enabled), [BENCHMARKS.md](BENCHMARKS.md) | Zero tick-loop/GC regression; active-region verification: `20.000 TPS`, `0.201 ms` MSPT, `0` GC pauses |
 
@@ -41,7 +41,8 @@ All upstream Canvas `base/`, `files/`, and `sources/` patches remain **100% unto
 - `canvas-server/paper-patches/features/0006-HB-06-Compatibility-Diagnostics.patch` (`TickThread.java`, `PaperEventManager.java`, `CraftServer.java`, `CraftServerTickManager.java`, `CraftEntity.java`, `CraftPlayer.java`, `CraftWorld.java`, `PaperDatapack.java`)
 - `canvas-server/paper-patches/features/0007-HB-05-Global-Tick-World-Time-and-Weather-Bridge.patch` (`CraftWorld.java`)
 - `canvas-server/paper-patches/features/0008-HB-05-Legacy-Entity-Teleport-Async-Bridge.patch` (`CraftEntity.java`, `CraftPlayer.java`)
-- `canvas-server/build.gradle.kts.patch` (manifest branding & Paper-style JAR output)
+- `canvas-server/paper-patches/features/0009-HB-05-Configurable-Off-Region-TPS-Fallback.patch` (`CraftServer.java`)
+- `canvas-server/build.gradle.kts.patch` (manifest branding, reproducible `Build-Time`, & Paper-style JAR output)
 
 ---
 

@@ -8,6 +8,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+- **Per-Bridge Config Toggles (`HB-02` / `HB-05`):** Added optional, backward-compatible `compatibility.bridges` booleans (`legacy-teleport-async`, `global-world-time-weather`, `off-region-tps-fallback`, all defaulting to `true` and hot-reloadable via `/haybale compatibility reload`), isolated patch `0009-HB-05-Configurable-Off-Region-TPS-Fallback.patch`, and bridge status display in `/haybale compatibility`.
+- **Diagnostics Support Export (`HB-06`):** Added `/haybale diagnostics report` (permission `haybale.command.diagnostics.report`) to export a paste-ready plain-text diagnostics snapshot asynchronously to `logs/haybale-diagnostics-<timestamp>.txt`.
+- **CI Live Multi-Region Integration Runner:** Added `scripts/run-integration-tests.sh`, `.github/PULL_REQUEST_TEMPLATE.md`, and wired the 12-check live Paperclip integration suite into `.github/workflows/haybale-ci-release.yml`.
+
+### Changed
+- **Organization Migration (`HaybaleMC`):** Updated repository, manifest `Brand-Website`, `HaybaleVersionFetcher`, README, security policy, issue templates, and docs to `https://github.com/HaybaleMC/Haybale`.
+- **Boot Log & Build Timestamp Polish (`HB-01`):** `Build-Time` now uses `BUILD_STARTED_AT` (set in CI) or falls back to the Git commit ISO-8601 timestamp instead of `1970-01-01T00:00:00Z`; skipped CanvasMC's startup build-channel HTTP check in `GlobalConfiguration` when running Haybale to eliminate the `[CanvasMC] Running unknown build channel` warning.
+- **Benchmarks:** Refreshed `docs/BENCHMARKS.md` with `v26.3-4` multi-region results (`15.056s`, `~20.00 TPS`, `< 0.4 ms` MSPT, `0` GC pauses).
+
 ---
 
 ## [26.3-3] - 2026-12-13
