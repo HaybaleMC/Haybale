@@ -120,9 +120,16 @@ All operator commands live under `/haybale` (permission `haybale.command.<subcom
 ./gradlew :canvas-server:rebuildAllServerFeaturePatches --max-workers=1
 ```
 
-Live multi-region integration tests & benchmarks (PowerShell):
+Live multi-region integration tests & benchmarks:
+
+```bash
+# Linux / macOS (also executed automatically in GitHub Actions CI)
+./gradlew createPaperclipJar :haybale-compat-test-plugin:jar :haybale-legacy-test-plugin:jar
+./scripts/run-integration-tests.sh
+```
 
 ```powershell
+# Windows PowerShell
 .\gradlew.bat createPaperclipJar :haybale-compat-test-plugin:jar :haybale-legacy-test-plugin:jar
 powershell -ExecutionPolicy Bypass -File .\scripts\run-integration-tests.ps1
 

@@ -57,6 +57,17 @@ jobs:
             sleep $((attempt * 15))
           done
 
+      - name: Build Paperclip and integration test plugins
+        run: |
+          for attempt in 1 2 3; do
+            ./gradlew createPaperclipJar :haybale-compat-test-plugin:jar :haybale-legacy-test-plugin:jar --no-configuration-cache && break
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 15))
+          done
+
+      - name: Run live multi-region integration suite
+        run: bash ./scripts/run-integration-tests.sh
+
   release:
     name: Package & Publish Server JAR
     needs: test
