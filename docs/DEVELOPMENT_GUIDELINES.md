@@ -64,7 +64,7 @@ Use short-lived topic branches off `main` for every change:
    .\gradlew.bat createPaperclipJar :haybale-compat-test-plugin:jar :haybale-legacy-test-plugin:jar
    powershell -ExecutionPolicy Bypass -File .\scripts\run-integration-tests.ps1
    ```
-8. Document the addition under `## [Unreleased] -> ### Added` in [CHANGELOG.md](../CHANGELOG.md).
+8. Document Haybale server software changes (features, compatibility bridges, commands, config, runtime fixes — not repo/CI/docs housekeeping) under `## [Unreleased] -> ### Added` in [CHANGELOG.md](../CHANGELOG.md).
 
 ---
 
