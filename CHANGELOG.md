@@ -8,10 +8,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+---
+
+## [26.3-3] - 2026-12-13
+
 ### Added
 - **Global-Tick World Time & Weather Bridge (`HB-05`):** Added `HaybaleCompatibilityManager#canDispatchToGlobalTick()` / `tryDispatchToGlobalTick(...)` and isolated feature patch `0007-HB-05-Global-Tick-World-Time-and-Weather-Bridge.patch` so off-global calls to void `CraftWorld` time and weather setters (`setTime`, `setFullTime`, `setStorm`, `setThundering`, `setWeatherDuration`, `setThunderDuration`, `setClearWeatherDuration`) eagerly validate arguments and safely dispatch onto the global tick thread via `RegionizedServer#addTask` when `compatibility.enabled` is `true` and region ticking has started (zero overhead on the global tick path; strict `ensureGlobalTickThread` preserved when compatibility is disabled).
 - **Legacy Entity/Player Teleport Async Bridge (`HB-05`):** Added `HaybaleCompatibilityManager#shouldBridgeLegacyTeleport()` / `resolveLegacyTeleportFuture(...)` and isolated feature patch `0008-HB-05-Legacy-Entity-Teleport-Async-Bridge.patch` so legacy synchronous `CraftEntity#teleport` and `CraftPlayer#teleport` calls safely delegate to Folia/Canvas `teleportAsync(...)` without ever blocking a tick thread when `compatibility.enabled` is `true` and region ticking has started (preserving alive/valid/connection/cross-world-vehicle preconditions, and retaining strict `UnsupportedOperationException` + `UNSUPPORTED_API` attribution when compatibility is disabled).
+- **Automated Upstream Canvas Sync:** Added `.github/workflows/upstream-sync.yml` (weekly + manual dispatch) to check `CraftCanvasMC/Canvas`, preserve Haybale-owned community files on merge, run `applyAllPatches` and unit tests, and open a review PR (or conflict issue).
 - **Tests:** Added unit coverage in `HaybaleApiCompatibilityTest` (32 total unit tests in `HaybaleTestSuite`) and live multi-region coverage for legacy cross-region `Entity#teleport` (`T06`) and `T10C_GLOBAL_TICK_TIME_AND_WEATHER_BRIDGE` in `HaybaleCompatTestPlugin` (12 total live checks).
+
+### Changed
+- **Repository & Documentation Personalization:** Reworked `README.md`, personalized `CONTRIBUTING.md`, `SECURITY.md`, and `.github/ISSUE_TEMPLATE/*` for Haybale (with Discord `https://discord.gg/hZAaKgrHAW`), updated `docs/COMPATIBILITY_MATRIX.md` with live `26.3-3` plugin test results, and trimmed unused upstream Canvas community files (`DOCS.md`, `REVIEWING.md`, `AI_POLICY.md`, `canvas_title.png`, `.github/FUNDING.yml`, `.github/workflows/test-pr.yml`).
 
 ### Fixed
 - **CI / Dependency Resolution:** Excluded `io.papermc` and `io.canvasmc` from `mavenCentral()` in `build.gradle.kts` so `paperclip` and `mache` resolve directly from `repo.papermc.io` without hitting Maven Central HTTP `429` rate limits on CI runners, and added retry backoff around Gradle steps in `.github/workflows/haybale-ci-release.yml`.
