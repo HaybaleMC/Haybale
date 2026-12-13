@@ -24,6 +24,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @Tag("Haybale")
 class HaybaleDiagnosticsTest {
 
+    @org.junit.jupiter.api.BeforeAll
+    static void detectVersion() {
+        net.minecraft.SharedConstants.tryDetectVersion();
+    }
+
     @BeforeEach
     void resetBefore() {
         HaybaleCompatibilityManager.setConfigForTesting(HaybaleCompatibilityConfig.defaults());
@@ -44,7 +49,24 @@ class HaybaleDiagnosticsTest {
         final CommandNode<CommandSourceStack> root = dispatcher.getRoot().getChild("haybale");
         assertNotNull(root);
         assertNotNull(root.getChild("version"));
-        assertNotNull(root.getChild("diagnostics"));
+        final CommandNode<CommandSourceStack> diagnostics = root.getChild("diagnostics");
+        assertNotNull(diagnostics);
+        final CommandNode<CommandSourceStack> report = diagnostics.getChild("report");
+        assertNotNull(report);
+
+        final CommandSourceStack reportAllowed = Mockito.mock(CommandSourceStack.class);
+        Mockito.when(reportAllowed.hasPermission(
+            net.minecraft.server.permissions.Permissions.COMMANDS_ADMIN,
+            "haybale.command.diagnostics.report"
+        )).thenReturn(true);
+        assertTrue(report.canUse(reportAllowed));
+
+        final CommandSourceStack reportDenied = Mockito.mock(CommandSourceStack.class);
+        Mockito.when(reportDenied.hasPermission(
+            net.minecraft.server.permissions.Permissions.COMMANDS_ADMIN,
+            "haybale.command.diagnostics.report"
+        )).thenReturn(false);
+        assertTrue(!report.canUse(reportDenied));
 
         final CommandNode<CommandSourceStack> compat = root.getChild("compatibility");
         assertNotNull(compat);
@@ -282,5 +304,27 @@ class HaybaleDiagnosticsTest {
         assertEquals(0L, legacyRecord.unsupportedApiErrors());
         assertEquals(0L, legacyRecord.threadViolations());
         assertTrue(legacyRecord.recentSamples().isEmpty());
+    }
+
+    @Test
+    void testDiagnosticsPlainTextReportFormattingAndFileExport(
+        @org.junit.jupiter.api.io.TempDir final java.nio.file.Path tempDir
+    ) throws Exception {
+        final HaybaleCompatibilityConfig config = HaybaleCompatibilityConfig.defaults();
+        final HaybaleCompatibilityRegistry registry = new HaybaleCompatibilityRegistry();
+        registry.recordEvaluation("LegacyPlugin", "LegacyPlugin v2.0", "2.0", false,
+            new PluginCompatibilityDecision(true, PluginCompatibilityStatus.EXPERIMENTAL_APPROVED, "allowed", true));
+        registry.recordRuntimeFailure("LegacyPlugin", HaybaleCompatibilityRegistry.FailureCategory.UNSUPPORTED_API, "CraftServer#unloadWorld", config);
+
+        final String report = DiagnosticsSubCommand.buildPlainTextReport(config, registry);
+        assertTrue(report.contains("=== Haybale Diagnostics Report ==="), report);
+        assertTrue(report.contains("bridges: teleportAsync=true, worldTimeWeather=true, offRegionTps=true"), report);
+        assertTrue(report.contains("LegacyPlugin (2.0) [EXPERIMENTAL_APPROVED]"), report);
+        assertTrue(report.contains("CraftServer#unloadWorld"), report);
+
+        final java.nio.file.Path written = DiagnosticsSubCommand.writeDiagnosticsReport(tempDir.resolve("logs"), report);
+        assertTrue(java.nio.file.Files.exists(written));
+        assertTrue(written.getFileName().toString().startsWith("haybale-diagnostics-"));
+        assertEquals(report, java.nio.file.Files.readString(written, java.nio.charset.StandardCharsets.UTF_8));
     }
 }

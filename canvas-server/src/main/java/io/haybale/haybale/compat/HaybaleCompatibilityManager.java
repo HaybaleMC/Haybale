@@ -85,6 +85,7 @@ public final class HaybaleCompatibilityManager {
     public static boolean canDispatchToGlobalTick() {
         return !io.papermc.paper.threadedregions.RegionizedServer.isGlobalTickThread()
             && activeConfig.enabled()
+            && activeConfig.globalWorldTimeWeatherBridge()
             && io.papermc.paper.threadedregions.TickRegions.hasStarted();
     }
 
@@ -103,7 +104,7 @@ public final class HaybaleCompatibilityManager {
         final boolean tickRegionsStarted,
         final java.util.function.Consumer<Runnable> globalTaskEnqueuer
     ) {
-        if (isGlobalTickThread || !activeConfig.enabled() || !tickRegionsStarted) {
+        if (isGlobalTickThread || !activeConfig.enabled() || !activeConfig.globalWorldTimeWeatherBridge() || !tickRegionsStarted) {
             return false;
         }
         globalTaskEnqueuer.accept(task);
@@ -119,7 +120,15 @@ public final class HaybaleCompatibilityManager {
     }
 
     static boolean shouldBridgeLegacyTeleport(final boolean tickRegionsStarted) {
-        return activeConfig.enabled() && tickRegionsStarted;
+        return activeConfig.enabled() && activeConfig.legacyTeleportAsyncBridge() && tickRegionsStarted;
+    }
+
+    /**
+     * Returns whether off-region {@code Server#getTPS()} and {@code getAverageTickTime()} calls
+     * may fall back to synchronized global tick metrics instead of throwing.
+     */
+    public static boolean shouldFallbackOffRegionTps() {
+        return activeConfig.enabled() && activeConfig.offRegionTpsFallbackBridge();
     }
 
     /**

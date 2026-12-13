@@ -34,6 +34,9 @@ class HaybaleCompatibilityPolicyTest {
         assertTrue(created.warnOnExperimentalLoad());
         assertTrue(created.legacyAsyncSchedulerBridge());
         assertEquals(HaybaleCompatibilityConfig.LegacySyncSchedulerMode.CALLER_REGION_OR_GLOBAL, created.legacySyncSchedulerMode());
+        assertTrue(created.legacyTeleportAsyncBridge());
+        assertTrue(created.globalWorldTimeWeatherBridge());
+        assertTrue(created.offRegionTpsFallbackBridge());
         assertTrue(created.recordRuntimeFailures());
         assertEquals(HaybaleCompatibilityConfig.DEFAULT_MAX_FAILURE_SAMPLES, created.maxFailureSamplesPerPlugin());
 
@@ -61,6 +64,10 @@ class HaybaleCompatibilityPolicyTest {
                 legacy-sync-mode: CALLER_REGION_OR_REJECT
                 global-sync-approved-plugins:
                   - MetricsHelper
+              bridges:
+                legacy-teleport-async: false
+                global-world-time-weather: true
+                off-region-tps-fallback: false
               diagnostics:
                 record-runtime-failures: true
                 max-failure-samples-per-plugin: 10
@@ -76,6 +83,9 @@ class HaybaleCompatibilityPolicyTest {
         assertTrue(config.legacyAsyncSchedulerBridge());
         assertEquals(HaybaleCompatibilityConfig.LegacySyncSchedulerMode.CALLER_REGION_OR_REJECT, config.legacySyncSchedulerMode());
         assertTrue(config.isPluginApprovedGlobalSync("metricshelper"));
+        assertFalse(config.legacyTeleportAsyncBridge());
+        assertTrue(config.globalWorldTimeWeatherBridge());
+        assertFalse(config.offRegionTpsFallbackBridge());
         assertEquals(10, config.maxFailureSamplesPerPlugin());
     }
 

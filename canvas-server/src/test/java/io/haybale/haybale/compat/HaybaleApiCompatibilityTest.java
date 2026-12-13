@@ -180,6 +180,27 @@ class HaybaleApiCompatibilityTest {
 
             HaybaleCompatibilityManager.setConfigForTesting(HaybaleCompatibilityConfig.strictFallback());
             assertFalse(HaybaleCompatibilityManager.shouldBridgeLegacyTeleport(true));
+            assertFalse(HaybaleCompatibilityManager.shouldFallbackOffRegionTps());
+
+            // Granular per-bridge toggles can disable individual bridges while compatibility.enabled stays true
+            HaybaleCompatibilityManager.setConfigForTesting(new HaybaleCompatibilityConfig(
+                true,
+                HaybaleCompatibilityConfig.PluginLoadingMode.ALLOW_UNMARKED,
+                Set.of(),
+                Set.of(),
+                true,
+                true,
+                HaybaleCompatibilityConfig.LegacySyncSchedulerMode.CALLER_REGION_OR_GLOBAL,
+                Set.of(),
+                false,
+                false,
+                false,
+                true,
+                25
+            ));
+            assertFalse(HaybaleCompatibilityManager.shouldBridgeLegacyTeleport(true));
+            assertFalse(HaybaleCompatibilityManager.tryDispatchToGlobalTick(() -> { }, false, true, r -> { }));
+            assertFalse(HaybaleCompatibilityManager.shouldFallbackOffRegionTps());
 
             // Non-blocking resolution: in-flight returns true immediately without blocking
             final java.util.concurrent.CompletableFuture<Boolean> inFlight = new java.util.concurrent.CompletableFuture<>();

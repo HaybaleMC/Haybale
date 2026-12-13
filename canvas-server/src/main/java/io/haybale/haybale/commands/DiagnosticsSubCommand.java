@@ -2,25 +2,39 @@ package io.haybale.haybale.commands;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import io.papermc.paper.ServerBuildInfo;
 import io.papermc.paper.threadedregions.TickRegions;
 import io.haybale.haybale.compat.HaybaleCompatibilityConfig;
 import io.haybale.haybale.compat.HaybaleCompatibilityManager;
 import io.haybale.haybale.compat.HaybaleCompatibilityRegistry;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
+import org.bukkit.command.CommandSender;
 import org.jspecify.annotations.NullMarked;
 
 /**
- * Implements {@code /haybale diagnostics}.
+ * Implements {@code /haybale diagnostics} and {@code /haybale diagnostics report}.
  */
 @NullMarked
 public final class DiagnosticsSubCommand implements HaybaleSubCommand {
+
+    private static final DateTimeFormatter FILE_TIMESTAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(ZoneOffset.UTC);
+    private static final Path DEFAULT_REPORT_DIR = Path.of("logs");
 
     private static final TextColor HEADER = TextColor.color(0xFACC15);
     private static final TextColor PRIMARY = TextColor.color(0xCA8A04);
@@ -44,12 +58,145 @@ public final class DiagnosticsSubCommand implements HaybaleSubCommand {
         final LiteralArgumentBuilder<CommandSourceStack> base,
         final CommandBuildContext context
     ) {
-        return base.executes(cmdContext -> {
-            cmdContext.getSource().getBukkitSender().sendMessage(
-                buildDiagnosticsComponent(HaybaleCompatibilityManager.getConfig(), HaybaleCompatibilityManager.getRegistry())
-            );
-            return Command.SINGLE_SUCCESS;
-        });
+        return base
+            .executes(cmdContext -> {
+                cmdContext.getSource().getBukkitSender().sendMessage(
+                    buildDiagnosticsComponent(HaybaleCompatibilityManager.getConfig(), HaybaleCompatibilityManager.getRegistry())
+                );
+                return Command.SINGLE_SUCCESS;
+            })
+            .then(LiteralArgumentBuilder.<CommandSourceStack>literal("report")
+                .requires(HaybaleCommands.permission("diagnostics.report"))
+                .executes(cmdContext -> {
+                    final CommandSender sender = cmdContext.getSource().getBukkitSender();
+                    final String report = buildPlainTextReport(
+                        HaybaleCompatibilityManager.getConfig(),
+                        HaybaleCompatibilityManager.getRegistry()
+                    );
+                    CompletableFuture.supplyAsync(() -> {
+                        try {
+                            return writeDiagnosticsReport(DEFAULT_REPORT_DIR, report);
+                        } catch (final IOException ex) {
+                            throw new java.io.UncheckedIOException(ex);
+                        }
+                    }).whenComplete((path, thrown) -> {
+                        if (thrown != null) {
+                            final Throwable cause = thrown.getCause() != null ? thrown.getCause() : thrown;
+                            sender.sendMessage(Component.text()
+                                .append(Component.text("[Haybale] ", HEADER, TextDecoration.BOLD))
+                                .append(Component.text("Failed to write diagnostics report: ", RED))
+                                .append(Component.text(cause.getMessage() != null ? cause.getMessage() : cause.getClass().getSimpleName(), INFORMATION))
+                                .build());
+                        } else {
+                            sender.sendMessage(Component.text()
+                                .append(Component.text("[Haybale] ", HEADER, TextDecoration.BOLD))
+                                .append(Component.text("Saved diagnostics report to ", GREEN))
+                                .append(Component.text(path.toString(), INFORMATION))
+                                .append(Component.text(" (ready to share on GitHub Issues or Discord).", MUTED))
+                                .build());
+                        }
+                    });
+                    return Command.SINGLE_SUCCESS;
+                }));
+    }
+
+    public static Path writeDiagnosticsReport(final Path reportDirectory, final String reportContent) throws IOException {
+        Files.createDirectories(reportDirectory);
+        final String fileName = "haybale-diagnostics-" + FILE_TIMESTAMP.format(Instant.now()) + ".txt";
+        final Path target = reportDirectory.resolve(fileName);
+        Files.writeString(target, reportContent, StandardCharsets.UTF_8);
+        return target;
+    }
+
+    public static String buildPlainTextReport(
+        final HaybaleCompatibilityConfig config,
+        final HaybaleCompatibilityRegistry registry
+    ) {
+        net.minecraft.SharedConstants.tryDetectVersion();
+        final ServerBuildInfo build = ServerBuildInfo.buildInfo();
+        long threadViolations = registry.unattributedThreadViolations();
+        long schedulerErrors = 0L;
+        long unsupportedApi = registry.unattributedUnsupportedApiErrors();
+        long eventFailures = 0L;
+
+        final Collection<HaybaleCompatibilityRegistry.PluginRecord> allRecords = registry.getAllRecords();
+        for (final HaybaleCompatibilityRegistry.PluginRecord record : allRecords) {
+            threadViolations += record.threadViolations();
+            schedulerErrors += record.schedulerErrors();
+            unsupportedApi += record.unsupportedApiErrors();
+            eventFailures += record.eventFailures();
+        }
+        final long totalFailures = threadViolations + schedulerErrors + unsupportedApi + eventFailures;
+
+        final String schedulerInfo;
+        if (TickRegions.hasStarted()) {
+            schedulerInfo = TickRegions.getScheduler().schedulerRegistry.getEntry().name()
+                + " (" + TickRegions.getScheduler().getTotalThreadCount() + " tick threads)";
+        } else {
+            schedulerInfo = "not-started";
+        }
+
+        final Runtime runtime = Runtime.getRuntime();
+        final long usedMb = (runtime.totalMemory() - runtime.freeMemory()) / (1024L * 1024L);
+        final long maxMb = runtime.maxMemory() == Long.MAX_VALUE ? -1L : runtime.maxMemory() / (1024L * 1024L);
+
+        final StringBuilder sb = new StringBuilder(1024);
+        sb.append("=== Haybale Diagnostics Report ===\n");
+        sb.append("Generated (UTC): ").append(Instant.now()).append('\n');
+        sb.append("Server: ").append(build.brandName())
+            .append(" ").append(build.asString(ServerBuildInfo.StringRepresentation.VERSION_FULL))
+            .append(" (MC ").append(build.minecraftVersionName()).append(")\n");
+        sb.append("Runtime: Java ").append(System.getProperty("java.version"))
+            .append(" | OS: ").append(System.getProperty("os.name")).append(' ').append(System.getProperty("os.arch"))
+            .append(" | CPUs: ").append(runtime.availableProcessors())
+            .append(" | Heap: ").append(usedMb).append(" MB / ").append(maxMb > 0 ? maxMb + " MB" : "unlimited").append('\n');
+        sb.append("Region Scheduler: ").append(schedulerInfo).append('\n');
+        sb.append('\n');
+        sb.append("--- Compatibility Policy ---\n");
+        sb.append("enabled: ").append(config.enabled()).append('\n');
+        sb.append("pluginLoadingMode: ").append(config.pluginLoadingMode()).append('\n');
+        sb.append("approvedUnmarkedPlugins: ").append(config.approvedUnmarkedPlugins()).append('\n');
+        sb.append("blockedPlugins: ").append(config.blockedPlugins()).append('\n');
+        sb.append("legacyAsyncBridge: ").append(config.legacyAsyncSchedulerBridge()).append('\n');
+        sb.append("legacySyncMode: ").append(config.legacySyncSchedulerMode()).append('\n');
+        sb.append("globalSyncApprovedPlugins: ").append(config.globalSyncApprovedPlugins()).append('\n');
+        sb.append("bridges: teleportAsync=").append(config.legacyTeleportAsyncBridge())
+            .append(", worldTimeWeather=").append(config.globalWorldTimeWeatherBridge())
+            .append(", offRegionTps=").append(config.offRegionTpsFallbackBridge()).append('\n');
+        sb.append("recordRuntimeFailures: ").append(config.recordRuntimeFailures())
+            .append(" (maxSamplesPerPlugin=").append(config.maxFailureSamplesPerPlugin()).append(")\n");
+        sb.append('\n');
+        sb.append("--- Failure Totals ---\n");
+        sb.append("total=").append(totalFailures)
+            .append(" (threadViolations=").append(threadViolations)
+            .append(" [unattributed=").append(registry.unattributedThreadViolations()).append(']')
+            .append(", scheduler=").append(schedulerErrors)
+            .append(", unsupportedApi=").append(unsupportedApi)
+            .append(" [unattributed=").append(registry.unattributedUnsupportedApiErrors()).append(']')
+            .append(", events=").append(eventFailures).append(")\n");
+        sb.append('\n');
+        sb.append("--- Evaluated Plugins (").append(allRecords.size()).append(") ---\n");
+        for (final HaybaleCompatibilityRegistry.PluginRecord record : allRecords) {
+            sb.append(" - ").append(record.name()).append(" (").append(record.version()).append(")")
+                .append(" [").append(record.status().name()).append(']')
+                .append(" declaredFolia=").append(record.declaredFoliaSupported())
+                .append(" failures=").append(record.totalFailures())
+                .append(" (thread=").append(record.threadViolations())
+                .append(", scheduler=").append(record.schedulerErrors())
+                .append(", api=").append(record.unsupportedApiErrors())
+                .append(", events=").append(record.eventFailures()).append(")\n");
+            final List<HaybaleCompatibilityRegistry.FailureSample> samples = record.recentSamples();
+            if (!samples.isEmpty()) {
+                final int start = Math.max(0, samples.size() - 5);
+                for (int i = start; i < samples.size(); i++) {
+                    final HaybaleCompatibilityRegistry.FailureSample sample = samples.get(i);
+                    sb.append("    * [").append(sample.category().name()).append("] (")
+                        .append(sample.threadName()).append(") ")
+                        .append(sample.message()).append('\n');
+                }
+            }
+        }
+        return sb.toString();
     }
 
     public static Component buildDiagnosticsComponent(

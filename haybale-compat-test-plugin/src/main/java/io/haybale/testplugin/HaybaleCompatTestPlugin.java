@@ -340,7 +340,8 @@ public final class HaybaleCompatTestPlugin extends JavaPlugin implements Listene
             final boolean c4 = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "haybale compatibility inspect HaybaleLegacyTest");
             final boolean c5 = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "haybale diagnostics");
             final boolean c6 = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "haybale compatibility reload");
-            cmdsOkFuture.complete(c1 && c2 && c3 && c4 && c5 && c6);
+            final boolean c7 = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "haybale diagnostics report");
+            cmdsOkFuture.complete(c1 && c2 && c3 && c4 && c5 && c6 && c7);
         });
         final boolean cmdsOk = cmdsOkFuture.get(15, TimeUnit.SECONDS);
         record("T10_PAPER_API_AND_HAYBALE_COMMANDS",

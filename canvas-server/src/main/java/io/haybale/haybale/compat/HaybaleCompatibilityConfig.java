@@ -35,6 +35,9 @@ public record HaybaleCompatibilityConfig(
     boolean legacyAsyncSchedulerBridge,
     LegacySyncSchedulerMode legacySyncSchedulerMode,
     Set<String> globalSyncApprovedPlugins,
+    boolean legacyTeleportAsyncBridge,
+    boolean globalWorldTimeWeatherBridge,
+    boolean offRegionTpsFallbackBridge,
     boolean recordRuntimeFailures,
     int maxFailureSamplesPerPlugin
 ) {
@@ -82,6 +85,14 @@ public record HaybaleCompatibilityConfig(
             # Plugins explicitly approved for GlobalRegionScheduler routing under EXPLICIT_GLOBAL_ONLY.
             global-sync-approved-plugins: []
 
+          bridges:
+            # Safely delegate legacy synchronous Entity#teleport / Player#teleport onto Folia teleportAsync without blocking.
+            legacy-teleport-async: true
+            # Safely dispatch off-global void World time and weather setters onto the global tick thread.
+            global-world-time-weather: true
+            # Allow off-region Bukkit#getTPS() and getAverageTickTime() to fall back to synchronized global tick metrics.
+            off-region-tps-fallback: true
+
           diagnostics:
             # Record runtime thread violations and compatibility failures per plugin for /haybale diagnostics.
             record-runtime-failures: true
@@ -115,6 +126,35 @@ public record HaybaleCompatibilityConfig(
         }
     }
 
+    public HaybaleCompatibilityConfig(
+        final boolean enabled,
+        final PluginLoadingMode pluginLoadingMode,
+        final Set<String> approvedUnmarkedPlugins,
+        final Set<String> blockedPlugins,
+        final boolean warnOnExperimentalLoad,
+        final boolean legacyAsyncSchedulerBridge,
+        final LegacySyncSchedulerMode legacySyncSchedulerMode,
+        final Set<String> globalSyncApprovedPlugins,
+        final boolean recordRuntimeFailures,
+        final int maxFailureSamplesPerPlugin
+    ) {
+        this(
+            enabled,
+            pluginLoadingMode,
+            approvedUnmarkedPlugins,
+            blockedPlugins,
+            warnOnExperimentalLoad,
+            legacyAsyncSchedulerBridge,
+            legacySyncSchedulerMode,
+            globalSyncApprovedPlugins,
+            enabled,
+            enabled,
+            enabled,
+            recordRuntimeFailures,
+            maxFailureSamplesPerPlugin
+        );
+    }
+
     public static HaybaleCompatibilityConfig defaults() {
         return new HaybaleCompatibilityConfig(
             true,
@@ -125,6 +165,9 @@ public record HaybaleCompatibilityConfig(
             true,
             LegacySyncSchedulerMode.CALLER_REGION_OR_GLOBAL,
             Set.of(),
+            true,
+            true,
+            true,
             true,
             DEFAULT_MAX_FAILURE_SAMPLES
         );
@@ -144,6 +187,9 @@ public record HaybaleCompatibilityConfig(
             false,
             LegacySyncSchedulerMode.REJECT,
             Set.of(),
+            false,
+            false,
+            false,
             true,
             DEFAULT_MAX_FAILURE_SAMPLES
         );
@@ -253,6 +299,26 @@ public record HaybaleCompatibilityConfig(
             "compatibility.scheduler.global-sync-approved-plugins"
         );
 
+        final Map<?, ?> bridgesMap = getOptionalMap(compatMap, "bridges");
+        final boolean legacyTeleportAsyncBridge = getBoolean(
+            bridgesMap,
+            "legacy-teleport-async",
+            true,
+            "compatibility.bridges.legacy-teleport-async"
+        );
+        final boolean globalWorldTimeWeatherBridge = getBoolean(
+            bridgesMap,
+            "global-world-time-weather",
+            true,
+            "compatibility.bridges.global-world-time-weather"
+        );
+        final boolean offRegionTpsFallbackBridge = getBoolean(
+            bridgesMap,
+            "off-region-tps-fallback",
+            true,
+            "compatibility.bridges.off-region-tps-fallback"
+        );
+
         final Map<?, ?> diagnosticsMap = getOptionalMap(compatMap, "diagnostics");
         final boolean recordFailures = getBoolean(
             diagnosticsMap,
@@ -276,6 +342,9 @@ public record HaybaleCompatibilityConfig(
             legacyAsyncBridge,
             legacySyncMode,
             globalSyncApproved,
+            legacyTeleportAsyncBridge,
+            globalWorldTimeWeatherBridge,
+            offRegionTpsFallbackBridge,
             recordFailures,
             maxSamples
         );

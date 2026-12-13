@@ -98,6 +98,11 @@ public class GlobalConfiguration extends Part {
 
                     postLoad(instance);
 
+                    if (ServerBuildInfo.buildInfo().isBrandCompatible(ServerBuildInfo.BRAND_HAYBALE_ID)) { // Haybale - HB-01 - skip CanvasMC build-channel HTTP check
+                        BUILD_STATUS = ClientV2.BuildStatus.STABLE;
+                        return;
+                    }
+
                     CompletableFuture.supplyAsync(() -> {
                         final ServerBuildInfo buildInfo = ServerBuildInfo.buildInfo();
                         final int buildNum = buildInfo.buildNumber().orElse(-1);

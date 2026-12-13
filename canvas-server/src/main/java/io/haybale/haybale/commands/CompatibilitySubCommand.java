@@ -164,6 +164,15 @@ public final class CompatibilitySubCommand implements HaybaleSubCommand {
             .append(Component.text(", legacy-sync=" + config.legacySyncSchedulerMode().name(), INFORMATION))
             .appendNewline();
 
+        builder.append(Component.text(" Bridges: ", PRIMARY))
+            .append(Component.text(
+                "teleportAsync=" + config.legacyTeleportAsyncBridge()
+                    + ", worldTimeWeather=" + config.globalWorldTimeWeatherBridge()
+                    + ", offRegionTps=" + config.offRegionTpsFallbackBridge(),
+                INFORMATION
+            ))
+            .appendNewline();
+
         builder.append(Component.text(" Plugins: ", PRIMARY))
             .append(Component.text("declared=" + registry.countByStatus(PluginCompatibilityStatus.DECLARED_FOLIA_SUPPORTED), GREEN))
             .append(Component.text(", experimental=" + registry.countByStatus(PluginCompatibilityStatus.EXPERIMENTAL_APPROVED), YELLOW))
