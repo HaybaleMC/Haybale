@@ -2,13 +2,13 @@
 
 ## Supported Versions
 
-Haybale currently supports the latest `v26.3-<build>` release for **Minecraft 26.3** built from the `main` branch.
+Haybale supports the latest `v26.3-<build>` release for **Minecraft 26.3** from `main`.
 
 ## Reporting a Vulnerability
 
-- **Regular bugs, plugin incompatibilities, and stack traces:** Please open a public [GitHub Issue](https://github.com/HaybaleMC/Haybale/issues/new/choose).
-- **Severe security vulnerabilities** (such as remote code execution, permission/op bypasses, duplication exploits, or server crash exploits): **Do not disclose details publicly.** Instead, please report them privately using one of:
-  1. [GitHub Private Vulnerability Reporting](https://github.com/HaybaleMC/Haybale/security/advisories/new) on this repository (preferred), or
-  2. Contacting the maintainer privately via the [Haybale Discord](https://discord.gg/hZAaKgrHAW) without posting exploit details in public channels.
+- **Normal bugs, plugin issues, and crashes:** Open a public [GitHub Issue](https://github.com/HaybaleMC/Haybale/issues/new/choose).
+- **Security exploits** (RCE, permission bypasses, dupes, crash exploits): **Do not post them publicly.** Report them privately via:
+  1. [GitHub Private Vulnerability Reporting](https://github.com/HaybaleMC/Haybale/security/advisories/new) (preferred), or
+  2. Messaging a maintainer privately on [Discord](https://discord.gg/hZAaKgrHAW).
 
-Please include your `/haybale version` output, reproduction steps, and any relevant stack traces so we can verify and patch the issue quickly.
+Include your `/haybale version` output, steps to reproduce, and any logs or stack traces.

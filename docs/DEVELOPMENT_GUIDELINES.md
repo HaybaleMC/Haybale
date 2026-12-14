@@ -1,179 +1,151 @@
-# Haybale Development, Patch, and Release Guidelines
+# Development & Release Guide
 
-This document defines the standard workflow for updating, adding features, fixing bugs, packaging server JAR releases, and keeping the Haybale GitHub repository clean.
+How to work on Haybale, rebuild patches, sync with upstream Canvas, and cut releases.
 
 ---
 
-## 1. Repository Structure & Patch Ownership
+## 1. Where Code Lives
 
-Haybale is a fork of [Canvas](https://github.com/CraftCanvasMC/Canvas) built with Gradle and Weaver. Keep Haybale changes strictly separated from upstream patches so upstream updates stay predictable:
+Haybale forks [Canvas](https://github.com/CraftCanvasMC/Canvas) using Gradle and Weaver. Keep all Haybale changes separate from upstream patches so syncing Canvas stays easy:
 
-- **Haybale source code:** `canvas-server/src/main/java/io/haybale/haybale/...`
-- **Haybale unit tests:** `canvas-server/src/test/java/io/haybale/haybale/...` (all test classes tagged `@Tag("Haybale")` and registered in `HaybaleTestSuite`)
-- **Haybale integration & benchmark plugins:** `haybale-compat-test-plugin/`, `haybale-legacy-test-plugin/`, `haybale-benchmark-plugin/`
-- **Haybale Weaver patches:** Only in `features/` directories (plus `canvas-server/build.gradle.kts.patch` when build/manifest changes are required):
+- **Haybale code:** `canvas-server/src/main/java/io/haybale/haybale/...`
+- **Unit tests:** `canvas-server/src/test/java/io/haybale/haybale/...` (tag classes with `@Tag("Haybale")` and add them to `HaybaleTestSuite`)
+- **Test & benchmark plugins:** `haybale-compat-test-plugin/`, `haybale-legacy-test-plugin/`, `haybale-benchmark-plugin/`
+- **Haybale patches:** Only inside `features/` folders (plus `canvas-server/build.gradle.kts.patch` for JAR/manifest config):
   - `canvas-api/paper-patches/features/`
   - `canvas-server/paper-patches/features/`
   - `canvas-server/minecraft-patches/features/`
-- **Never modify upstream Canvas `base/`, `files/`, or `sources/` patches.**
+- **Never edit upstream Canvas `base/`, `files/`, or `sources/` patches.**
 
-### Non-Negotiable Architecture Rules
+### Core Rules
 
-1. Preserve Canvas's region-threading architecture and pluggable schedulers.
-2. Never disable or weaken `TickThread` ownership checks.
-3. Never silently allow unsafe cross-region entity, chunk, or block access.
-4. Keep `PluginMeta#isFoliaSupported()` strictly honest, enforce `blocked-plugins`, and fall back to `strictFallback()` if `config/haybale.yml` is malformed.
-5. Never mark third-party plugins as compatible unless actually tested under multi-region load.
+1. Keep Canvas's region-threading model and schedulers intact.
+2. Never disable or weaken `TickThread` or `RegionizedServer` checks.
+3. Never allow silent cross-region entity, chunk, or block edits.
+4. Keep `PluginMeta#isFoliaSupported()` honest, enforce `blocked-plugins`, and fall back to `strictFallback()` if `config/haybale.yml` is invalid.
+5. Only mark a plugin compatible after testing it live under multi-region load.
 
 ---
 
-## 2. Branching & Commit Conventions
+## 2. Branches & Commits
 
-Use short-lived topic branches off `main` for every change:
-
-| Change Type | Branch Prefix | Commit Prefix | Example |
+| Type | Branch | Commit prefix | Example |
 | :--- | :--- | :--- | :--- |
-| New feature | `feat/<slug>` | `feat(<scope>): ...` | `feat(scheduler): add safe async bridge` |
-| Bug fix | `fix/<slug>` | `fix(<scope>): ...` | `fix(compat): prevent NPE on missing provides` |
-| Upstream sync | `chore/upstream-<version>` | `chore(upstream): sync Canvas <short-sha>` | `chore(upstream): sync Canvas 7b8da22c` |
-| Performance | `perf/<slug>` | `perf(<scope>): ...` | `perf(diagnostics): avoid extra stack frame allocation` |
-| Docs / Tests | `docs/<slug>`, `test/<slug>` | `docs:` / `test:` | `docs: update compatibility matrix` |
+| Feature | `feat/<name>` | `feat(<scope>): ...` | `feat(scheduler): add async bridge` |
+| Bug fix | `fix/<name>` | `fix(<scope>): ...` | `fix(compat): handle missing provides` |
+| Upstream sync | `chore/upstream-<ref>` | `chore(upstream): sync Canvas <sha>` | `chore(upstream): sync Canvas 0cb80d2c` |
+| Performance | `perf/<name>` | `perf(<scope>): ...` | `perf(diagnostics): cache cpu model` |
+| Docs / Tests | `docs/<name>`, `test/<name>` | `docs:` / `test:` | `docs: update compatibility list` |
 
-- Keep commits atomic, descriptive, and scoped to one logical change.
-- Do **not** include AI tool metadata, prompt logs, or AI co-author trailers in commit messages.
+Keep commits small and focused. Do not put AI metadata, prompt logs, or AI co-author lines in commits.
 
 ---
 
-## 3. Workflow: Adding a Feature
+## 3. Adding a Feature
 
-1. Create a branch: `git checkout -b feat/<short-name>`.
-2. Place new logic in `io.haybale.haybale.*` whenever possible to minimize hooks inside upstream Paper/Minecraft files.
-3. If an upstream file must be patched, keep the hook minimal and isolate it in a dedicated `features/` patch (`HB-XX-...` or descriptive feature patch name).
-4. Rebuild patches (always pass `--max-workers=1` on Windows to avoid Git index lock races):
+1. Branch off `main`: `git checkout -b feat/<name>`.
+2. Put new logic in `io.haybale.haybale.*` whenever possible.
+3. If you need a hook in Paper or Minecraft code, keep it small and put it in its own `features/` patch.
+4. Rebuild patches (always pass `--max-workers=1` on Windows to avoid `.git/index.lock` errors):
    ```powershell
    .\gradlew.bat rebuildPaperApiFeaturePatches :canvas-server:rebuildAllServerFeaturePatches rebuildPaperSingleFilePatches --max-workers=1
    ```
 5. Add unit tests under `canvas-server/src/test/java/io/haybale/haybale/` (`@Tag("Haybale")`) and register them in `HaybaleTestSuite`.
-6. Run verification:
+6. Run tests:
    ```powershell
    .\gradlew.bat :canvas-api:test
    .\gradlew.bat :canvas-server:test --tests "io.haybale.haybale.HaybaleTestSuite"
    ```
-7. For runtime/threading/loading changes, also build Paperclip and run the live integration suite:
+7. For runtime, scheduler, or plugin-loading changes, also run the live integration tests:
    ```powershell
    .\gradlew.bat createPaperclipJar :haybale-compat-test-plugin:jar :haybale-legacy-test-plugin:jar
    powershell -ExecutionPolicy Bypass -File .\scripts\run-integration-tests.ps1
    ```
-8. Document Haybale server software changes (features, compatibility bridges, commands, config, runtime fixes — not repo/CI/docs housekeeping) under `## [Unreleased] -> ### Added` in [CHANGELOG.md](../CHANGELOG.md).
+8. Add server software changes (features, bridges, commands, config, runtime fixes — not CI/docs chores) under `## [Unreleased]` in [CHANGELOG.md](../CHANGELOG.md).
 
 ---
 
-## 4. Workflow: Fixing a Bug
+## 4. Fixing a Bug
 
-1. Create a branch: `git checkout -b fix/<short-name>`.
-2. Reproduce the bug and identify the exact root cause before editing.
-3. Apply the smallest reliable fix:
-   - If the bug is in Haybale code (`io.haybale.haybale.*`), fix it directly there.
-   - If the bug is in an existing Haybale `features/` patch, amend that patch cleanly rather than stacking redundant patches.
-   - If fixing an upstream/compatibility edge case in Paper/Minecraft code, add a focused, clearly named `features/` patch.
-4. Add a regression test that fails without the fix and passes with it.
-5. Rebuild patches (`--max-workers=1`) and re-run unit tests (and live integration tests if runtime behavior changed).
+1. Branch off `main`: `git checkout -b fix/<name>`.
+2. Reproduce the bug and find the root cause first.
+3. Apply the smallest clean fix:
+   - Fix Haybale bugs directly in `io.haybale.haybale.*`.
+   - Fix bugs in an existing Haybale `features/` patch by updating that patch instead of stacking another one.
+4. Add a test covering the fix.
+5. Rebuild patches (`--max-workers=1`) and re-run tests.
 6. Record the fix under `## [Unreleased] -> ### Fixed` in [CHANGELOG.md](../CHANGELOG.md).
 
 ---
 
-## 5. Workflow: Updating Upstream Canvas / Minecraft
+## 5. Syncing Upstream Canvas
 
-Keep `upstream` pointing to `https://github.com/CraftCanvasMC/Canvas.git` and `origin` pointing to `https://github.com/HaybaleMC/Haybale.git`.
+Keep `upstream` set to `https://github.com/CraftCanvasMC/Canvas.git` and `origin` set to `https://github.com/HaybaleMC/Haybale.git`.
 
 1. Fetch upstream:
    ```powershell
    git fetch upstream
    ```
-2. Inspect incoming commits and Minecraft/Paper ref changes (`git log HEAD..upstream/main --oneline`).
-3. Create an update branch (`git checkout -b chore/upstream-<mcVersion-or-sha>`) and merge or rebase `upstream/main` without discarding Haybale commits or license notices.
-4. Re-apply patches and resolve conflicts cleanly in Haybale's `features/` patches:
+2. Check new commits: `git log HEAD..upstream/main --oneline`.
+3. Merge `upstream/main` on a branch (`chore/upstream-<ref>`).
+4. Re-apply patches and fix any conflicts in Haybale's `features/` patches:
    ```powershell
-   .\gradlew.bat applyAllPatches
+   .\gradlew.bat applyAllPatches --max-workers=1
    ```
-5. Rebuild Haybale patches cleanly (`--max-workers=1`) and verify `git diff` shows zero unintended edits to upstream Canvas base/file/source patches.
-6. Run the full verification suite:
-   - `.\gradlew.bat :canvas-api:test`
-   - `.\gradlew.bat :canvas-server:test --tests "io.haybale.haybale.HaybaleTestSuite"`
-   - `.\gradlew.bat createPaperclipJar`
-   - `scripts/run-integration-tests.ps1`
-   - `scripts/run-benchmarks.ps1` (confirm no tick-loop or GC regression)
-7. Record the upstream commit/MC version bump under `## [Unreleased] -> ### Changed` in [CHANGELOG.md](../CHANGELOG.md).
+5. Rebuild Haybale patches (`--max-workers=1`) and check `git diff` so upstream `base/`, `files/`, and `sources/` patches stay untouched.
+6. Run `:canvas-api:test`, `HaybaleTestSuite`, `createPaperclipJar`, `scripts/run-integration-tests.ps1`, and (for bigger updates) `scripts/run-benchmarks.ps1`.
+7. Add the upstream commit bump under `## [Unreleased] -> ### Changed` in [CHANGELOG.md](../CHANGELOG.md).
 
 ---
 
-## 6. Server JAR Versioning & Release Packaging
+## 6. Versioning & Releases
 
-Server JARs are distributed via **GitHub Releases** — never committed to Git.
+Server JARs are published on **GitHub Releases**, never committed to Git.
 
-### Version & Tag Scheme (Paper Style)
-
-Use Paper-style sequential build tags anchored to the target Minecraft version:
+### Tags & Filenames
 
 ```text
 v<mcVersion>-<build>
 ```
 
 Examples:
-- First build for MC 26.3: `v26.3-1` → `haybale-26.3-1.jar`
-- Second build for MC 26.3: `v26.3-2` → `haybale-26.3-2.jar`
-- Local development build (no `BUILD_NUMBER` env var): `haybale-26.3-dev.jar`
+- `v26.3-1` -> `haybale-26.3-1.jar`
+- `v26.3-5` -> `haybale-26.3-5.jar`
+- Local build without `BUILD_NUMBER`: `haybale-26.3-dev.jar`
 
-### Release Artifact Naming
-
-Build the runnable server JAR from a clean working tree:
+### Local Build
 
 ```powershell
-$env:BUILD_NUMBER = "1"
+$env:BUILD_NUMBER = "5"
 .\gradlew.bat createPaperclipJar --no-configuration-cache
 ```
 
-Output path: `canvas-server/build/libs/haybale-<mcVersion>-<build|dev>.jar`
+Output: `canvas-server/build/libs/haybale-<mcVersion>-<build|dev>.jar`
 
-GitHub Actions (`.github/workflows/haybale-ci-release.yml`) automatically runs tests, builds the server JAR with `BUILD_NUMBER` parsed from the `v<mcVersion>-<build>` tag, generates the SHA-256 checksum, and publishes both assets to GitHub Releases:
+GitHub Actions (`.github/workflows/haybale-ci-release.yml`) runs tests, builds the Paperclip JAR with `BUILD_NUMBER` from the tag, generates `.sha256`, and uploads both to GitHub Releases.
 
-- `haybale-<mcVersion>-<build>.jar`
-- `haybale-<mcVersion>-<build>.jar.sha256`
+### Cutting a Release
 
-Generate a checksum locally in PowerShell if needed:
-
-```powershell
-(Get-FileHash .\haybale-26.3-1.jar -Algorithm SHA256).Hash.ToLower()
-```
-
-### Release Steps
-
-1. Move entries from `## [Unreleased]` in [CHANGELOG.md](../CHANGELOG.md) into a dated build heading (e.g., `## [26.3-1] - YYYY-MM-DD`).
-2. Commit the changelog update (`chore(release): prepare v<mcVersion>-<build>`).
-3. Create an annotated Git tag: `git tag -a v<mcVersion>-<build> -m "Haybale v<mcVersion>-<build>"`.
-4. Push `main` and the tag (`git push origin main v<mcVersion>-<build>`).
-5. GitHub Actions automatically verifies unit tests, builds `haybale-<mcVersion>-<build>.jar` + `.sha256`, and publishes the GitHub Release.
+1. Move `## [Unreleased]` items in [CHANGELOG.md](../CHANGELOG.md) into `## [<mcVersion>-<build>] - YYYY-MM-DD`.
+2. Commit the changes.
+3. Tag it: `git tag -a v<mcVersion>-<build> -m "Haybale v<mcVersion>-<build>"`.
+4. Push `main` and the tag: `git push origin main v<mcVersion>-<build>`.
 
 ---
 
-## 7. Repository Hygiene (No Clutter, No AI Artifacts)
+## 7. Keeping the Repo Clean
 
-The GitHub repository must stay strictly clean and production-focused.
+### Never Commit
 
-### Never Commit or Push
+- **AI/assistant clutter:** `.agent/`, `.gemini/`, `.claude/`, `.cursor/`, `.windsurf/`, `.codex/`, `.aider*`, `CLAUDE.md`, `AGENTS.md`, scratch notes, or AI co-author trailers.
+- **Build & runtime files:** `build/`, `.gradle/`, `run/`, `release/`, `dist/`, `.jar` files (other than `gradle/wrapper/gradle-wrapper.jar`), `.class` files, worlds, plugin folders.
+- **Logs & IDE files:** `*.log`, `*.tmp`, `*.hprof`, `hs_err_pid*.log`, `.env`, `.idea/`, `.vscode/`, `*.iml`, `.DS_Store`, `Thumbs.db`.
 
-- **AI / assistant files & traces:** `.agent/`, `.gemini/`, `.claude/`, `.cursor/`, `.windsurf/`, `.codex/`, `.aider*`, `CLAUDE.md`, `AGENTS.md`, scratch notes, prompt transcripts, or AI co-author lines.
-- **Build & runtime outputs:** `build/`, `.gradle/`, `run/`, `release/`, `dist/`, compiled `.jar` files (except `gradle/wrapper/gradle-wrapper.jar`), `.class` files, server worlds, plugin data folders.
-- **Logs, dumps, and local configs:** `*.log`, `*.tmp`, `*.hprof`, `hs_err_pid*.log`, `.env`, `.idea/`, `.vscode/`, `*.iml`, `.DS_Store`, `Thumbs.db`.
-- **Unnecessary files:** One-off test scripts, duplicate docs, dead code, or unreviewed changes outside the task scope.
+### Before Committing
 
-### Mandatory Pre-Commit & Pre-Push Checklist
-
-Before every commit and push, verify:
-
-1. `git status` lists **only** intentional source, patch, test, script, or documentation files.
-2. `git diff --cached` contains zero debug prints, temporary hacks, stray whitespace, or AI-related files/comments.
-3. No upstream Canvas `base/`, `files/`, or `sources/` patches were accidentally modified.
-4. Haybale feature patches were rebuilt cleanly (`--max-workers=1`).
-5. Relevant tests (`:canvas-api:test`, `HaybaleTestSuite`, and integration tests when applicable) were executed and passed.
-6. [CHANGELOG.md](../CHANGELOG.md) reflects the update, feature, or bug fix.
+1. Check `git status` so only intended files are staged.
+2. Check `git diff --cached` for stray debug code or unwanted edits.
+3. Confirm upstream Canvas `base/`, `files/`, and `sources/` patches are untouched.
+4. Rebuild modified Haybale patches (`--max-workers=1`).
+5. Run `:canvas-api:test`, `HaybaleTestSuite`, and live integration tests when runtime code changed.
+6. Update [CHANGELOG.md](../CHANGELOG.md) for server changes.
