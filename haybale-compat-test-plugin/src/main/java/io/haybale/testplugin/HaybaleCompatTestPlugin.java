@@ -175,8 +175,8 @@ public final class HaybaleCompatTestPlugin extends JavaPlugin implements Listene
                 crossRegionBlocked.complete(true);
             }
             try {
-                // Attempt illegal off-global world setting mutation from Region A
-                overworld.setPVP(overworld.getPVP());
+                // Attempt illegal off-global force-loaded chunk read from Region A (must remain strictly enforced)
+                overworld.isChunkForceLoaded(0, 0);
                 offGlobalBlocked.complete(false);
             } catch (final IllegalStateException expected) {
                 offGlobalBlocked.complete(true);
@@ -332,6 +332,21 @@ public final class HaybaleCompatTestPlugin extends JavaPlugin implements Listene
         Thread.sleep(300L);
         final boolean permExpired = !perm.hasPermission("haybale.timed.live");
 
+        final CompletableFuture<Boolean> worldSettingsBridgeFuture = new CompletableFuture<>();
+        final long settingsHitsBefore = HaybaleCompatibilityManager.getRegistry()
+            .bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS);
+        Bukkit.getRegionScheduler().run(this, regionALoc, t -> {
+            try {
+                overworld.setPVP(overworld.getPVP());
+                worldSettingsBridgeFuture.complete(true);
+            } catch (final Throwable unexpected) {
+                getLogger().warning("Unexpected exception in global-world-settings bridge: " + unexpected);
+                worldSettingsBridgeFuture.complete(false);
+            }
+        });
+        final boolean worldSettingsBridged = worldSettingsBridgeFuture.get(15, TimeUnit.SECONDS)
+            && HaybaleCompatibilityManager.getRegistry().bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS) > settingsHitsBefore;
+
         final CompletableFuture<Boolean> cmdsOkFuture = new CompletableFuture<>();
         Bukkit.getGlobalRegionScheduler().run(this, t -> {
             final boolean c1 = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "haybale version");
@@ -344,9 +359,11 @@ public final class HaybaleCompatTestPlugin extends JavaPlugin implements Listene
             cmdsOkFuture.complete(c1 && c2 && c3 && c4 && c5 && c6 && c7);
         });
         final boolean cmdsOk = cmdsOkFuture.get(15, TimeUnit.SECONDS);
+        final long totalBridgeHits = HaybaleCompatibilityManager.getRegistry().totalBridgeHits();
         record("T10_PAPER_API_AND_HAYBALE_COMMANDS",
-            tpsOk && metaOk && permAdded && permExpired && cmdsOk,
-            "tpsOk=" + tpsOk + ", metaOk=" + metaOk + ", permAdded=" + permAdded + ", permExpired=" + permExpired + ", cmdsOk=" + cmdsOk);
+            tpsOk && metaOk && permAdded && permExpired && worldSettingsBridged && cmdsOk && totalBridgeHits > 0L,
+            "tpsOk=" + tpsOk + ", metaOk=" + metaOk + ", permAdded=" + permAdded + ", permExpired=" + permExpired
+                + ", worldSettingsBridged=" + worldSettingsBridged + ", cmdsOk=" + cmdsOk + ", bridgeHits=" + totalBridgeHits);
 
         // T10B: UNSUPPORTED_API attribution on Folia/Canvas UOE paths + /haybale compatibility clear
         boolean unloadWorldUoe = false;

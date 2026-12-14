@@ -37,6 +37,7 @@ public record HaybaleCompatibilityConfig(
     Set<String> globalSyncApprovedPlugins,
     boolean legacyTeleportAsyncBridge,
     boolean globalWorldTimeWeatherBridge,
+    boolean globalWorldSettingsBridge,
     boolean offRegionTpsFallbackBridge,
     boolean recordRuntimeFailures,
     int maxFailureSamplesPerPlugin
@@ -90,6 +91,8 @@ public record HaybaleCompatibilityConfig(
             legacy-teleport-async: true
             # Safely dispatch off-global void World time and weather setters onto the global tick thread.
             global-world-time-weather: true
+            # Safely dispatch off-global void World settings setters (PVP, hardcore, spawn limits, ticks per spawns) onto the global tick thread.
+            global-world-settings: true
             # Allow off-region Bukkit#getTPS() and getAverageTickTime() to fall back to synchronized global tick metrics.
             off-region-tps-fallback: true
 
@@ -135,6 +138,9 @@ public record HaybaleCompatibilityConfig(
         final boolean legacyAsyncSchedulerBridge,
         final LegacySyncSchedulerMode legacySyncSchedulerMode,
         final Set<String> globalSyncApprovedPlugins,
+        final boolean legacyTeleportAsyncBridge,
+        final boolean globalWorldTimeWeatherBridge,
+        final boolean offRegionTpsFallbackBridge,
         final boolean recordRuntimeFailures,
         final int maxFailureSamplesPerPlugin
     ) {
@@ -147,6 +153,37 @@ public record HaybaleCompatibilityConfig(
             legacyAsyncSchedulerBridge,
             legacySyncSchedulerMode,
             globalSyncApprovedPlugins,
+            legacyTeleportAsyncBridge,
+            globalWorldTimeWeatherBridge,
+            globalWorldTimeWeatherBridge,
+            offRegionTpsFallbackBridge,
+            recordRuntimeFailures,
+            maxFailureSamplesPerPlugin
+        );
+    }
+
+    public HaybaleCompatibilityConfig(
+        final boolean enabled,
+        final PluginLoadingMode pluginLoadingMode,
+        final Set<String> approvedUnmarkedPlugins,
+        final Set<String> blockedPlugins,
+        final boolean warnOnExperimentalLoad,
+        final boolean legacyAsyncSchedulerBridge,
+        final LegacySyncSchedulerMode legacySyncSchedulerMode,
+        final Set<String> globalSyncApprovedPlugins,
+        final boolean recordRuntimeFailures,
+        final int maxFailureSamplesPerPlugin
+    ) {
+        this(
+            enabled,
+            pluginLoadingMode,
+            approvedUnmarkedPlugins,
+            blockedPlugins,
+            warnOnExperimentalLoad,
+            legacyAsyncSchedulerBridge,
+            legacySyncSchedulerMode,
+            globalSyncApprovedPlugins,
+            enabled,
             enabled,
             enabled,
             enabled,
@@ -169,6 +206,7 @@ public record HaybaleCompatibilityConfig(
             true,
             true,
             true,
+            true,
             DEFAULT_MAX_FAILURE_SAMPLES
         );
     }
@@ -187,6 +225,7 @@ public record HaybaleCompatibilityConfig(
             false,
             LegacySyncSchedulerMode.REJECT,
             Set.of(),
+            false,
             false,
             false,
             false,
@@ -312,6 +351,12 @@ public record HaybaleCompatibilityConfig(
             true,
             "compatibility.bridges.global-world-time-weather"
         );
+        final boolean globalWorldSettingsBridge = getBoolean(
+            bridgesMap,
+            "global-world-settings",
+            true,
+            "compatibility.bridges.global-world-settings"
+        );
         final boolean offRegionTpsFallbackBridge = getBoolean(
             bridgesMap,
             "off-region-tps-fallback",
@@ -344,6 +389,7 @@ public record HaybaleCompatibilityConfig(
             globalSyncApproved,
             legacyTeleportAsyncBridge,
             globalWorldTimeWeatherBridge,
+            globalWorldSettingsBridge,
             offRegionTpsFallbackBridge,
             recordFailures,
             maxSamples

@@ -10,6 +10,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ---
 
+## [26.3-5] - 2026-12-14
+
+### Added
+- **GitHub Releases Update Check & Processor Model in `/ver` (`HB-01`):** `HaybaleVersionFetcher` (`/ver`, `/version`, `/haybale version`) now displays the lazily cached host processor model alongside CPU count (`CPU <model> (<count>)`) and performs a lightweight 12-minute cached update check against `HaybaleMC/Haybale` GitHub Releases (`Up to date` / `N build(s) behind` with clickable release link; silent offline fallback and zero tick-thread blocking).
+- **Per-Bridge Usage Telemetry (`HB-06`):** Added contention-free `LongAdder` bridge usage counters (`LEGACY_ASYNC_SCHEDULER`, `LEGACY_SYNC_SCHEDULER`, `LEGACY_TELEPORT_ASYNC`, `GLOBAL_WORLD_TIME_WEATHER`, `GLOBAL_WORLD_SETTINGS`, `OFF_REGION_TPS_FALLBACK`) in `HaybaleCompatibilityRegistry`, surfaced in `/haybale diagnostics` and `/haybale diagnostics report` (including host processor model).
+- **Global-Tick World Settings Bridge (`HB-05`):** Added `0010-HB-05-Global-Tick-World-Settings-Bridge.patch` and the hot-reloadable `compatibility.bridges.global-world-settings` toggle (default `true`) so off-global void `CraftWorld` settings setters (`setPVP`, `setHardcore`, `setTicksPerSpawns`, `setSpawnLimit`) eagerly validate arguments and safely dispatch onto the global tick thread via `RegionizedServer#addTask` (zero overhead on global tick; strict `ensureGlobalTickThread` preserved when disabled).
+
+### Changed
+- **Upstream Canvas Sync:** Synced upstream `CraftCanvasMC/Canvas` (`0cb80d2c`, Paper `1f0289c0`).
+
+---
+
 ## [26.3-4] - 2026-12-13
 
 ### Added

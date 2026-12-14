@@ -1,10 +1,20 @@
 package io.haybale.haybale.version;
 
 import com.destroystokyo.paper.util.VersionFetcher;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import io.papermc.paper.ServerBuildInfo;
 import io.papermc.paper.ServerBuildInfoImpl;
 import java.lang.management.ManagementFactory;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.List;
+import java.util.OptionalInt;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -13,12 +23,13 @@ import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
+import oshi.SystemInfo;
 
 import static net.kyori.adventure.text.Component.text;
 
 /**
- * Version fetcher for Haybale (Haybale), reporting local build metadata and upstream Canvas/Folia foundation
- * without polling upstream CanvasMC Jenkins endpoints.
+ * Version fetcher for Haybale, reporting build metadata, cached processor info, upstream Canvas/Folia
+ * foundation, and a lightweight cached GitHub Releases update check against {@code HaybaleMC/Haybale}.
  */
 @NullMarked
 public final class HaybaleVersionFetcher implements VersionFetcher {
@@ -32,10 +43,29 @@ public final class HaybaleVersionFetcher implements VersionFetcher {
     private static final TextColor BADGE_BUILD = TextColor.color(0x22C55E);
 
     public static final String UPSTREAM_FOUNDATION = "Canvas / Folia (GPL-3.0)";
+    private static final String RELEASES_API_URL = "https://api.github.com/repos/HaybaleMC/Haybale/releases?per_page=20";
+    private static final String RELEASES_PAGE_BASE = "https://github.com/HaybaleMC/Haybale/releases/tag/";
+    private static final long UPDATE_CACHE_TTL_MS = 12L * 60L * 1000L;
+    private static final Duration HTTP_TIMEOUT = Duration.ofSeconds(3);
+
+    private static volatile @Nullable CachedUpdateStatus cachedUpdate;
+
+    public enum UpdateState {
+        UP_TO_DATE,
+        BEHIND,
+        UNAVAILABLE
+    }
+
+    public record UpdateStatus(UpdateState state, int distance, @Nullable String latestTag) {
+        public static final UpdateStatus UNAVAILABLE = new UpdateStatus(UpdateState.UNAVAILABLE, 0, null);
+    }
+
+    private record CachedUpdateStatus(UpdateStatus status, long fetchedAtMs) {
+    }
 
     @Override
     public long getCacheTime() {
-        return Long.MIN_VALUE;
+        return UPDATE_CACHE_TTL_MS;
     }
 
     @Override
@@ -46,10 +76,29 @@ public final class HaybaleVersionFetcher implements VersionFetcher {
 
     @Override
     public @Nullable Component getFullOutMessage() {
-        return buildVersionComponent(ServerBuildInfo.buildInfo());
+        final ServerBuildInfo buildInfo = ServerBuildInfo.buildInfo();
+        return buildVersionComponent(buildInfo, fetchUpdateStatus(buildInfo));
+    }
+
+    public static @Nullable UpdateStatus getCachedUpdateStatus() {
+        final CachedUpdateStatus cached = cachedUpdate;
+        if (cached == null) {
+            return null;
+        }
+        if (System.currentTimeMillis() - cached.fetchedAtMs() > UPDATE_CACHE_TTL_MS) {
+            return null;
+        }
+        return cached.status();
     }
 
     public static Component buildVersionComponent(final ServerBuildInfo buildInfo) {
+        return buildVersionComponent(buildInfo, null);
+    }
+
+    public static Component buildVersionComponent(
+        final ServerBuildInfo buildInfo,
+        final @Nullable UpdateStatus updateStatus
+    ) {
         final TextComponent.Builder builder = text();
         final String vendor = buildInfo instanceof ServerBuildInfoImpl impl
             ? impl.brandVendor().orElse("Haybale")
@@ -90,6 +139,31 @@ public final class HaybaleVersionFetcher implements VersionFetcher {
 
         builder.append(text(" | ", MUTED, TextDecoration.BOLD));
         builder.append(text(UPSTREAM_FOUNDATION, SECONDARY));
+
+        if (updateStatus != null && updateStatus.state() == UpdateState.UP_TO_DATE) {
+            builder.append(text(" | ", MUTED, TextDecoration.BOLD));
+            builder.append(text("Up to date", BADGE_BUILD, TextDecoration.BOLD)
+                .hoverEvent(HoverEvent.showText(text(
+                    "Running the latest Haybale release for MC " + buildInfo.minecraftVersionName(),
+                    INFORMATION
+                ))));
+        } else if (updateStatus != null && updateStatus.state() == UpdateState.BEHIND && updateStatus.distance() > 0) {
+            final String label = updateStatus.distance() == 1
+                ? "1 build behind"
+                : updateStatus.distance() + " builds behind";
+            final String releaseUrl = updateStatus.latestTag() != null
+                ? RELEASES_PAGE_BASE + updateStatus.latestTag()
+                : "https://github.com/HaybaleMC/Haybale/releases";
+            builder.append(text(" | ", MUTED, TextDecoration.BOLD));
+            builder.append(text(label, BADGE_DEV, TextDecoration.BOLD)
+                .hoverEvent(HoverEvent.showText(text(
+                    "Latest release: " + (updateStatus.latestTag() != null ? updateStatus.latestTag() : "GitHub Releases")
+                        + " (click to open)",
+                    INFORMATION
+                )))
+                .clickEvent(ClickEvent.openUrl(releaseUrl)));
+        }
+
         builder.appendNewline();
 
         final String javaSpecVersion = System.getProperty("java.specification.version", "unknown");
@@ -118,9 +192,132 @@ public final class HaybaleVersionFetcher implements VersionFetcher {
         } else {
             builder.append(text(String.format("%.1f GB", maxMem / (1024.0 * 1024.0 * 1024.0)), INFORMATION));
         }
-        builder.append(text(" | CPUs ", PRIMARY));
-        builder.append(text(String.valueOf(Runtime.getRuntime().availableProcessors()), INFORMATION));
+        final int cpuCount = Runtime.getRuntime().availableProcessors();
+        final @Nullable String processorName = getProcessorName();
+        if (processorName != null) {
+            builder.append(text(" | CPU ", PRIMARY));
+            builder.append(text(processorName, SECONDARY));
+            builder.append(text(" (", PRIMARY));
+            builder.append(text(String.valueOf(cpuCount), INFORMATION));
+            builder.append(text(")", PRIMARY));
+        } else {
+            builder.append(text(" | CPUs ", PRIMARY));
+            builder.append(text(String.valueOf(cpuCount), INFORMATION));
+        }
 
         return builder.build();
+    }
+
+    public static @Nullable String getProcessorName() {
+        return ProcessorNameHolder.NAME;
+    }
+
+    static UpdateStatus fetchUpdateStatus(final ServerBuildInfo buildInfo) {
+        final OptionalInt buildNumber = buildInfo.buildNumber();
+        if (buildNumber.isEmpty()) {
+            return UpdateStatus.UNAVAILABLE;
+        }
+        final UpdateStatus cached = getCachedUpdateStatus();
+        if (cached != null) {
+            return cached;
+        }
+        try {
+            final HttpClient client = HttpClient.newBuilder()
+                .connectTimeout(HTTP_TIMEOUT)
+                .build();
+            final HttpRequest request = HttpRequest.newBuilder(URI.create(RELEASES_API_URL))
+                .timeout(HTTP_TIMEOUT)
+                .header("Accept", "application/vnd.github+json")
+                .header("User-Agent", "Haybale/" + buildInfo.minecraftVersionName())
+                .GET()
+                .build();
+            final HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) {
+                return UpdateStatus.UNAVAILABLE;
+            }
+            final UpdateStatus parsed = parseReleasesJson(
+                response.body(),
+                buildInfo.minecraftVersionName(),
+                buildNumber.getAsInt()
+            );
+            if (parsed.state() != UpdateState.UNAVAILABLE) {
+                cachedUpdate = new CachedUpdateStatus(parsed, System.currentTimeMillis());
+            }
+            return parsed;
+        } catch (final Throwable ignored) {
+            return UpdateStatus.UNAVAILABLE;
+        }
+    }
+
+    public static UpdateStatus parseReleasesJson(
+        final String json,
+        final String minecraftVersion,
+        final int currentBuild
+    ) {
+        if (json.isBlank() || minecraftVersion.isBlank() || currentBuild < 0) {
+            return UpdateStatus.UNAVAILABLE;
+        }
+        try {
+            final JsonElement root = JsonParser.parseString(json);
+            if (!root.isJsonArray()) {
+                return UpdateStatus.UNAVAILABLE;
+            }
+            final String prefix = "v" + minecraftVersion + "-";
+            final JsonArray releases = root.getAsJsonArray();
+            int latestBuild = -1;
+            String latestTag = null;
+            for (final JsonElement elem : releases) {
+                if (!elem.isJsonObject()) {
+                    continue;
+                }
+                final JsonObject obj = elem.getAsJsonObject();
+                if (obj.has("draft") && obj.get("draft").isJsonPrimitive() && obj.get("draft").getAsBoolean()) {
+                    continue;
+                }
+                if (!obj.has("tag_name") || !obj.get("tag_name").isJsonPrimitive()) {
+                    continue;
+                }
+                final String tag = obj.get("tag_name").getAsString();
+                if (!tag.startsWith(prefix)) {
+                    continue;
+                }
+                final String suffix = tag.substring(prefix.length());
+                try {
+                    final int build = Integer.parseInt(suffix);
+                    if (build > latestBuild) {
+                        latestBuild = build;
+                        latestTag = tag;
+                    }
+                } catch (final NumberFormatException ignored) {
+                    // Ignore non-numeric tags (e.g. v26.3-beta)
+                }
+            }
+            if (latestBuild < 0 || latestTag == null) {
+                return UpdateStatus.UNAVAILABLE;
+            }
+            if (latestBuild <= currentBuild) {
+                return new UpdateStatus(UpdateState.UP_TO_DATE, 0, latestTag);
+            }
+            return new UpdateStatus(UpdateState.BEHIND, latestBuild - currentBuild, latestTag);
+        } catch (final Throwable ignored) {
+            return UpdateStatus.UNAVAILABLE;
+        }
+    }
+
+    private static final class ProcessorNameHolder {
+        static final @Nullable String NAME = detectProcessorName();
+
+        private static @Nullable String detectProcessorName() {
+            try {
+                final String raw = new SystemInfo().getHardware().getProcessor().getProcessorIdentifier().getName();
+                if (raw == null) {
+                    return null;
+                }
+                final String normalized = raw.trim().replaceAll("\\s+", " ");
+                return normalized.isEmpty() ? null : normalized;
+            } catch (final Throwable ignored) {
+                return null;
+            }
+        }
     }
 }

@@ -316,11 +316,22 @@ class HaybaleDiagnosticsTest {
             new PluginCompatibilityDecision(true, PluginCompatibilityStatus.EXPERIMENTAL_APPROVED, "allowed", true));
         registry.recordRuntimeFailure("LegacyPlugin", HaybaleCompatibilityRegistry.FailureCategory.UNSUPPORTED_API, "CraftServer#unloadWorld", config);
 
+        registry.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.LEGACY_ASYNC_SCHEDULER);
+        registry.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.LEGACY_TELEPORT_ASYNC);
+        registry.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS);
+
         final String report = DiagnosticsSubCommand.buildPlainTextReport(config, registry);
         assertTrue(report.contains("=== Haybale Diagnostics Report ==="), report);
-        assertTrue(report.contains("bridges: teleportAsync=true, worldTimeWeather=true, offRegionTps=true"), report);
+        assertTrue(report.contains("bridges: teleportAsync=true, worldTimeWeather=true, worldSettings=true, offRegionTps=true"), report);
+        assertTrue(report.contains("--- Bridge Usage ---"), report);
+        assertTrue(report.contains("total=3 (asyncTasks=1, syncTasks=0, teleportAsync=1, worldTimeWeather=0, worldSettings=1, offRegionTps=0)"), report);
         assertTrue(report.contains("LegacyPlugin (2.0) [EXPERIMENTAL_APPROVED]"), report);
         assertTrue(report.contains("CraftServer#unloadWorld"), report);
+
+        final String diagnostics = PlainTextComponentSerializer.plainText().serialize(
+            DiagnosticsSubCommand.buildDiagnosticsComponent(config, registry)
+        );
+        assertTrue(diagnostics.contains("Bridge Hits: total=3"), diagnostics);
 
         final java.nio.file.Path written = DiagnosticsSubCommand.writeDiagnosticsReport(tempDir.resolve("logs"), report);
         assertTrue(java.nio.file.Files.exists(written));

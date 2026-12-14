@@ -1,0 +1,74 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: realpeyaj <princejohnguadz271@gmail.com>
+Date: Mon, 14 Dec 2026 21:07:54 +0800
+Subject: [PATCH] HB-05 Global Tick World Settings Bridge
+
+Problem: Legacy Paper plugins invoke CraftWorld global settings setters (setPVP, setHardcore, setTicksPerSpawns, setSpawnLimit) from player command or region threads, hitting RegionizedServer#ensureGlobalTickThread.
+
+Implementation: When Haybale compatibility mode and global-world-settings bridge are enabled and region ticking has started, eagerly validate arguments and dispatch off-global void setters onto the global tick thread via RegionizedServer#addTask without weakening ensureGlobalTickThread or adding overhead on the global tick path.
+
+Tests: io.haybale.haybale.compat.HaybaleApiCompatibilityTest
+
+Upstream-Ownership: Haybale-owned (isolated feature patch on top of Canvas)
+
+diff --git a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
+index b9ec5aaaf6fe6977e1c513fc6450529410832593..933d39072ef7e95c2bd03f026c9386f9fefafd0a 100644
+--- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
++++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
+@@ -1386,6 +1386,12 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+ 
+     @Override
+     public void setPVP(boolean pvp) {
++        // Haybale start - HB-05 - safe global-tick dispatch for legacy world settings setters
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.canDispatchWorldSettingsToGlobalTick()
++            && io.haybale.haybale.compat.HaybaleCompatibilityManager.tryDispatchWorldSettingsToGlobalTick(() -> this.setPVP(pvp))) {
++            return;
++        }
++        // Haybale end - HB-05
+         this.setGameRule(GameRules.PVP, pvp);
+     }
+ 
+@@ -1618,12 +1624,27 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+ 
+     @Override
+     public void setHardcore(boolean hardcore) {
++        // Haybale start - HB-05 - safe global-tick dispatch for legacy world settings setters
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.canDispatchWorldSettingsToGlobalTick()
++            && io.haybale.haybale.compat.HaybaleCompatibilityManager.tryDispatchWorldSettingsToGlobalTick(() -> this.setHardcore(hardcore))) {
++            return;
++        }
++        // Haybale end - HB-05
+         io.papermc.paper.threadedregions.RegionizedServer.ensureGlobalTickThread("Cannot modify server settings off of the global region"); // Folia - region threading
+         this.world.serverLevelData.setHardcore(hardcore);
+     }
+ 
+     @Override
+     public void setTicksPerSpawns(SpawnCategory spawnCategory, int ticksPerCategorySpawn) {
++        // Haybale start - HB-05 - safe global-tick dispatch for legacy world settings setters
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.canDispatchWorldSettingsToGlobalTick()) {
++            Preconditions.checkArgument(spawnCategory != null, "SpawnCategory cannot be null");
++            Preconditions.checkArgument(CraftSpawnCategory.isValidForLimits(spawnCategory), "SpawnCategory.%s are not supported", spawnCategory);
++            if (io.haybale.haybale.compat.HaybaleCompatibilityManager.tryDispatchWorldSettingsToGlobalTick(() -> this.setTicksPerSpawns(spawnCategory, ticksPerCategorySpawn))) {
++                return;
++            }
++        }
++        // Haybale end - HB-05
+         io.papermc.paper.threadedregions.RegionizedServer.ensureGlobalTickThread("Cannot modify server settings off of the global region"); // Folia - region threading
+         Preconditions.checkArgument(spawnCategory != null, "SpawnCategory cannot be null");
+         Preconditions.checkArgument(CraftSpawnCategory.isValidForLimits(spawnCategory), "SpawnCategory.%s are not supported", spawnCategory);
+@@ -1681,6 +1702,15 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+ 
+     @Override
+     public void setSpawnLimit(SpawnCategory spawnCategory, int limit) {
++        // Haybale start - HB-05 - safe global-tick dispatch for legacy world settings setters
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.canDispatchWorldSettingsToGlobalTick()) {
++            Preconditions.checkArgument(spawnCategory != null, "SpawnCategory cannot be null");
++            Preconditions.checkArgument(CraftSpawnCategory.isValidForLimits(spawnCategory), "SpawnCategory.%s are not supported", spawnCategory);
++            if (io.haybale.haybale.compat.HaybaleCompatibilityManager.tryDispatchWorldSettingsToGlobalTick(() -> this.setSpawnLimit(spawnCategory, limit))) {
++                return;
++            }
++        }
++        // Haybale end - HB-05
+         io.papermc.paper.threadedregions.RegionizedServer.ensureGlobalTickThread("Cannot modify server settings off of the global region"); // Folia - region threading
+         Preconditions.checkArgument(spawnCategory != null, "SpawnCategory cannot be null");
+         Preconditions.checkArgument(CraftSpawnCategory.isValidForLimits(spawnCategory), "SpawnCategory.%s are not supported", spawnCategory);

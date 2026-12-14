@@ -168,6 +168,7 @@ public final class CompatibilitySubCommand implements HaybaleSubCommand {
             .append(Component.text(
                 "teleportAsync=" + config.legacyTeleportAsyncBridge()
                     + ", worldTimeWeather=" + config.globalWorldTimeWeatherBridge()
+                    + ", worldSettings=" + config.globalWorldSettingsBridge()
                     + ", offRegionTps=" + config.offRegionTpsFallbackBridge(),
                 INFORMATION
             ))

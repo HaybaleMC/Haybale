@@ -71,9 +71,68 @@ class HaybaleBrandingTest {
         assertTrue(plain.contains("abc1234"), () -> "Expected commit hash in version output: " + plain);
         assertTrue(plain.contains("Canvas / Folia"), () -> "Expected upstream attribution in version output: " + plain);
 
+        final String processorName = HaybaleVersionFetcher.getProcessorName();
+        final int cpuCount = Runtime.getRuntime().availableProcessors();
+        if (processorName != null) {
+            assertTrue(plain.contains("CPU " + processorName + " (" + cpuCount + ")"),
+                () -> "Expected processor model and CPU count in version output: " + plain);
+        } else {
+            assertTrue(plain.contains("CPUs " + cpuCount),
+                () -> "Expected fallback CPU count in version output: " + plain);
+        }
+
         final HaybaleVersionFetcher fetcher = new HaybaleVersionFetcher();
         assertNotNull(fetcher.getFullOutMessage());
         assertTrue(PlainTextComponentSerializer.plainText().serialize(fetcher.getVersionMessage()).contains("Haybale"));
+    }
+
+    @Test
+    void testReleaseUpdateParserAndVersionBannerRendering() {
+        final String releasesJson = """
+            [
+              {"tag_name": "v26.3-9", "draft": true},
+              {"tag_name": "v26.4-1", "draft": false},
+              {"tag_name": "v26.3-7", "draft": false},
+              {"tag_name": "v26.3-4", "draft": false},
+              {"tag_name": "v26.3-beta", "draft": false}
+            ]
+            """;
+
+        final HaybaleVersionFetcher.UpdateStatus behind = HaybaleVersionFetcher.parseReleasesJson(releasesJson, "26.3", 4);
+        assertEquals(HaybaleVersionFetcher.UpdateState.BEHIND, behind.state());
+        assertEquals(3, behind.distance());
+        assertEquals("v26.3-7", behind.latestTag());
+
+        final HaybaleVersionFetcher.UpdateStatus upToDate = HaybaleVersionFetcher.parseReleasesJson(releasesJson, "26.3", 7);
+        assertEquals(HaybaleVersionFetcher.UpdateState.UP_TO_DATE, upToDate.state());
+        assertEquals(0, upToDate.distance());
+
+        final HaybaleVersionFetcher.UpdateStatus invalid = HaybaleVersionFetcher.parseReleasesJson("{not-an-array}", "26.3", 4);
+        assertEquals(HaybaleVersionFetcher.UpdateState.UNAVAILABLE, invalid.state());
+
+        final ServerBuildInfoImpl buildInfo = new ServerBuildInfoImpl(
+            ServerBuildInfo.BRAND_HAYBALE_ID,
+            "Haybale",
+            "26.3",
+            "26.3",
+            OptionalInt.of(4),
+            Instant.EPOCH,
+            Optional.of("main"),
+            Optional.of("abc1234"),
+            Optional.of("Haybale"),
+            Optional.of("https://github.com/HaybaleMC/Haybale"),
+            "[]"
+        );
+
+        final String behindText = PlainTextComponentSerializer.plainText().serialize(
+            HaybaleVersionFetcher.buildVersionComponent(buildInfo, behind)
+        );
+        assertTrue(behindText.contains("3 builds behind"), behindText);
+
+        final String latestText = PlainTextComponentSerializer.plainText().serialize(
+            HaybaleVersionFetcher.buildVersionComponent(buildInfo, upToDate)
+        );
+        assertTrue(latestText.contains("Up to date"), latestText);
     }
 
     @Test

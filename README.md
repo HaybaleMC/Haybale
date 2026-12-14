@@ -39,7 +39,7 @@ Folia and Canvas split the world into independent regions that tick in parallel 
 | **Legacy Async Scheduler** | Routes `BukkitScheduler` async tasks safely to `FoliaAsyncScheduler` with cancellation & plugin-disable cleanup. | Strict Folia rejection |
 | **Legacy Sync Scheduler** | Runs on the caller's concrete owning region when on a region thread; off-region follows `legacy-sync-mode` (`CALLER_REGION_OR_GLOBAL` by default). | Strict Folia rejection |
 | **Entity / Player Teleport** | Non-blockingly delegates `Entity#teleport` / `Player#teleport` to Folia `teleportAsync(...)` (preserving alive/valid/connection/vehicle checks). | Throws `UnsupportedOperationException` + records `UNSUPPORTED_API` |
-| **World Time & Weather** | Eagerly validates arguments and dispatches off-global void setters (`setTime`, `setFullTime`, `setStorm`, `setThundering`, weather durations) onto the global tick thread via `RegionizedServer#addTask` (zero overhead on global tick). | Strict `ensureGlobalTickThread` throw |
+| **World Time, Weather & Settings** | Eagerly validates arguments and dispatches off-global void setters (`setTime`, `setFullTime`, `setStorm`, `setThundering`, weather durations, `setPVP`, `setHardcore`, `setSpawnLimit`, `setTicksPerSpawns`) onto the global tick thread via `RegionizedServer#addTask` (zero overhead on global tick). | Strict `ensureGlobalTickThread` throw |
 | **Paper / Bukkit APIs** | Multi-region synchronized `MetadataStoreBase`, atomic `PermissibleBase` snapshots + Folia timed attachments, strict `dispatchCommand` ownership checks, real `getTickTimes()` samples, and safe off-region `getTPS()` / `getAverageTickTime()` fallback. | Strict Folia/Canvas behavior |
 
 ### 3. Runtime Failure Attribution
@@ -81,6 +81,7 @@ compatibility:
   bridges:
     legacy-teleport-async: true
     global-world-time-weather: true
+    global-world-settings: true
     off-region-tps-fallback: true
 
   diagnostics:
@@ -102,7 +103,7 @@ All operator commands live under `/haybale` (permission `haybale.command.<subcom
 | `/haybale compatibility inspect <plugin>` | Detailed policy reason, categorized failure counts (`thread`, `scheduler`, `api`, `events`), and recent bounded samples. |
 | `/haybale compatibility reload` | Reloads `config/haybale.yml` at runtime (invalid YAML preserves the active policy). |
 | `/haybale compatibility clear` | Resets recorded failure counters and samples without restarting, keeping plugin evaluations (`haybale.command.compatibility.clear`). |
-| `/haybale diagnostics` | Active region scheduler backend, heap/CPU stats, categorized failures, and top failing plugins. |
+| `/haybale diagnostics` | Active region scheduler backend, heap/CPU stats, per-bridge usage counters, categorized failures, and top failing plugins. |
 | `/haybale diagnostics report` | Exports a paste-ready plain-text diagnostics snapshot to `logs/haybale-diagnostics-<timestamp>.txt` (`haybale.command.diagnostics.report`). |
 
 ---

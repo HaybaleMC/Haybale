@@ -27,7 +27,10 @@ public final class VersionSubCommand implements HaybaleSubCommand {
     ) {
         return base.executes(cmdContext -> {
             cmdContext.getSource().getBukkitSender().sendMessage(
-                HaybaleVersionFetcher.buildVersionComponent(io.papermc.paper.ServerBuildInfo.buildInfo())
+                HaybaleVersionFetcher.buildVersionComponent(
+                    io.papermc.paper.ServerBuildInfo.buildInfo(),
+                    HaybaleVersionFetcher.getCachedUpdateStatus()
+                )
             );
             return Command.SINGLE_SUCCESS;
         });

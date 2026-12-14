@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -11,6 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.LongAdder;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
 
@@ -27,6 +29,15 @@ public final class HaybaleCompatibilityRegistry {
         UNSUPPORTED_API,
         EVENT_FAILURE,
         OTHER
+    }
+
+    public enum BridgeType {
+        LEGACY_ASYNC_SCHEDULER,
+        LEGACY_SYNC_SCHEDULER,
+        LEGACY_TELEPORT_ASYNC,
+        GLOBAL_WORLD_TIME_WEATHER,
+        GLOBAL_WORLD_SETTINGS,
+        OFF_REGION_TPS_FALLBACK
     }
 
     public record FailureSample(
@@ -165,6 +176,37 @@ public final class HaybaleCompatibilityRegistry {
     private final ConcurrentHashMap<String, PluginRecord> records = new ConcurrentHashMap<>();
     private final AtomicLong unattributedThreadViolations = new AtomicLong();
     private final AtomicLong unattributedUnsupportedApiErrors = new AtomicLong();
+    private final EnumMap<BridgeType, LongAdder> bridgeHits = createBridgeHitCounters();
+
+    private static EnumMap<BridgeType, LongAdder> createBridgeHitCounters() {
+        final EnumMap<BridgeType, LongAdder> map = new EnumMap<>(BridgeType.class);
+        for (final BridgeType type : BridgeType.values()) {
+            map.put(type, new LongAdder());
+        }
+        return map;
+    }
+
+    public void recordBridgeHit(final BridgeType type) {
+        this.bridgeHits.get(Objects.requireNonNull(type, "type")).increment();
+    }
+
+    public long bridgeHits(final BridgeType type) {
+        return this.bridgeHits.get(Objects.requireNonNull(type, "type")).sum();
+    }
+
+    public long totalBridgeHits() {
+        long total = 0L;
+        for (final LongAdder adder : this.bridgeHits.values()) {
+            total += adder.sum();
+        }
+        return total;
+    }
+
+    public void resetBridgeHits() {
+        for (final LongAdder adder : this.bridgeHits.values()) {
+            adder.reset();
+        }
+    }
 
     public PluginRecord recordEvaluation(
         final String name,
@@ -273,5 +315,6 @@ public final class HaybaleCompatibilityRegistry {
         this.records.clear();
         this.unattributedThreadViolations.set(0L);
         this.unattributedUnsupportedApiErrors.set(0L);
+        this.resetBridgeHits();
     }
 }

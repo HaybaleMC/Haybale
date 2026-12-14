@@ -7,6 +7,7 @@ import io.papermc.paper.threadedregions.TickRegions;
 import io.haybale.haybale.compat.HaybaleCompatibilityConfig;
 import io.haybale.haybale.compat.HaybaleCompatibilityManager;
 import io.haybale.haybale.compat.HaybaleCompatibilityRegistry;
+import io.haybale.haybale.version.HaybaleVersionFetcher;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -146,9 +147,13 @@ public final class DiagnosticsSubCommand implements HaybaleSubCommand {
         sb.append("Server: ").append(build.brandName())
             .append(" ").append(build.asString(ServerBuildInfo.StringRepresentation.VERSION_FULL))
             .append(" (MC ").append(build.minecraftVersionName()).append(")\n");
+        final String processorName = HaybaleVersionFetcher.getProcessorName();
+        final String cpuSummary = processorName != null
+            ? processorName + " (" + runtime.availableProcessors() + ")"
+            : String.valueOf(runtime.availableProcessors());
         sb.append("Runtime: Java ").append(System.getProperty("java.version"))
             .append(" | OS: ").append(System.getProperty("os.name")).append(' ').append(System.getProperty("os.arch"))
-            .append(" | CPUs: ").append(runtime.availableProcessors())
+            .append(" | CPU: ").append(cpuSummary)
             .append(" | Heap: ").append(usedMb).append(" MB / ").append(maxMb > 0 ? maxMb + " MB" : "unlimited").append('\n');
         sb.append("Region Scheduler: ").append(schedulerInfo).append('\n');
         sb.append('\n');
@@ -162,9 +167,20 @@ public final class DiagnosticsSubCommand implements HaybaleSubCommand {
         sb.append("globalSyncApprovedPlugins: ").append(config.globalSyncApprovedPlugins()).append('\n');
         sb.append("bridges: teleportAsync=").append(config.legacyTeleportAsyncBridge())
             .append(", worldTimeWeather=").append(config.globalWorldTimeWeatherBridge())
+            .append(", worldSettings=").append(config.globalWorldSettingsBridge())
             .append(", offRegionTps=").append(config.offRegionTpsFallbackBridge()).append('\n');
         sb.append("recordRuntimeFailures: ").append(config.recordRuntimeFailures())
             .append(" (maxSamplesPerPlugin=").append(config.maxFailureSamplesPerPlugin()).append(")\n");
+        sb.append('\n');
+        sb.append("--- Bridge Usage ---\n");
+        sb.append("total=").append(registry.totalBridgeHits())
+            .append(" (asyncTasks=").append(registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.LEGACY_ASYNC_SCHEDULER))
+            .append(", syncTasks=").append(registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.LEGACY_SYNC_SCHEDULER))
+            .append(", teleportAsync=").append(registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.LEGACY_TELEPORT_ASYNC))
+            .append(", worldTimeWeather=").append(registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_TIME_WEATHER))
+            .append(", worldSettings=").append(registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS))
+            .append(", offRegionTps=").append(registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.OFF_REGION_TPS_FALLBACK))
+            .append(")\n");
         sb.append('\n');
         sb.append("--- Failure Totals ---\n");
         sb.append("total=").append(totalFailures)
@@ -242,6 +258,19 @@ public final class DiagnosticsSubCommand implements HaybaleSubCommand {
         builder.append(Component.text(" Heap: ", PRIMARY))
             .append(Component.text(usedMb + " MB / " + (maxMb > 0 ? maxMb + " MB" : "unlimited"), INFORMATION))
             .append(Component.text(" | CPUs: " + runtime.availableProcessors(), MUTED))
+            .appendNewline();
+
+        builder.append(Component.text(" Bridge Hits: ", PRIMARY))
+            .append(Component.text(
+                "total=" + registry.totalBridgeHits()
+                    + " (async=" + registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.LEGACY_ASYNC_SCHEDULER)
+                    + ", sync=" + registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.LEGACY_SYNC_SCHEDULER)
+                    + ", tp=" + registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.LEGACY_TELEPORT_ASYNC)
+                    + ", timeWeather=" + registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_TIME_WEATHER)
+                    + ", worldSettings=" + registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS)
+                    + ", tps=" + registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.OFF_REGION_TPS_FALLBACK) + ")",
+                INFORMATION
+            ))
             .appendNewline();
 
         final long total = threadViolations + schedulerErrors + unsupportedApi + eventFailures;
