@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: realpeyaj <princejohnguadz271@gmail.com>
+Date: Mon, 14 Dec 2026 22:22:48 +0800
+Subject: [PATCH] HB-06 Remaining Unsupported API Attribution
+
+Problem: MCUtil#ensureMain and SparksFly#executeMainThreadTasks threw Folia UnsupportedOperationException without recording UNSUPPORTED_API telemetry.
+
+Implementation: Record UNSUPPORTED_API attribution right before throwing on MCUtil#ensureMain and SparksFly#executeMainThreadTasks with zero hot-path overhead.
+
+Tests: io.haybale.haybale.compat.HaybaleDiagnosticsTest
+
+Upstream-Ownership: Haybale-owned (isolated feature patch on top of Canvas)
+
+diff --git a/src/main/java/io/papermc/paper/SparksFly.java b/src/main/java/io/papermc/paper/SparksFly.java
+index 8fc549aab454600e33278d097e5313cf8e68da4f..25420a69258140ab59548b2cf0e4242d14b0ac3c 100644
+--- a/src/main/java/io/papermc/paper/SparksFly.java
++++ b/src/main/java/io/papermc/paper/SparksFly.java
+@@ -88,6 +88,7 @@ public final class SparksFly {
+     }
+ 
+     public void executeMainThreadTasks() {
++        io.haybale.haybale.compat.HaybaleFailureAttribution.recordUnsupportedApi("SparksFly#executeMainThreadTasks", "Unsupported in region threading"); // Haybale - HB-06 - failure diagnostics
+         throw new UnsupportedOperationException("Unsupported in region threading"); // Folia - region threading
+     }
+ 
+diff --git a/src/main/java/io/papermc/paper/util/MCUtil.java b/src/main/java/io/papermc/paper/util/MCUtil.java
+index ecded94d13f50b61d93adda9c2bc8997fd92abf3..bcfccbc78c3a921ccf60f1303e43786f1bcc14cd 100644
+--- a/src/main/java/io/papermc/paper/util/MCUtil.java
++++ b/src/main/java/io/papermc/paper/util/MCUtil.java
+@@ -126,7 +126,10 @@ public final class MCUtil {
+      */
+     public static void ensureMain(String reason, Runnable run) {
+         if (!isMainThread()) {
+-            if (true) throw new UnsupportedOperationException("Unsupported in region threading"); // Folia - region threading
++            if (true) {
++                io.haybale.haybale.compat.HaybaleFailureAttribution.recordUnsupportedApi("MCUtil#ensureMain", reason != null ? reason : "Unsupported in region threading"); // Haybale - HB-06 - failure diagnostics
++                throw new UnsupportedOperationException("Unsupported in region threading"); // Folia - region threading
++            }
+             if (reason != null) {
+                 MinecraftServer.LOGGER.warn("Asynchronous " + reason + "!", new IllegalStateException());
+             }
+@@ -145,7 +148,10 @@ public final class MCUtil {
+      */
+     public static <T> T ensureMain(String reason, Supplier<T> run) {
+         if (!isMainThread()) {
+-            if (true) throw new UnsupportedOperationException("Unsupported in region threading"); // Canvas - region threading
++            if (true) {
++                io.haybale.haybale.compat.HaybaleFailureAttribution.recordUnsupportedApi("MCUtil#ensureMain", reason != null ? reason : "Unsupported in region threading"); // Haybale - HB-06 - failure diagnostics
++                throw new UnsupportedOperationException("Unsupported in region threading"); // Canvas - region threading
++            }
+             if (reason != null) {
+                 MinecraftServer.LOGGER.warn("Asynchronous " + reason + "! Blocking thread until it returns ", new IllegalStateException());
+             }

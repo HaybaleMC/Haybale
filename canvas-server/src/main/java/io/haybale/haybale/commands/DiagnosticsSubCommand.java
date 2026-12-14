@@ -147,6 +147,7 @@ public final class DiagnosticsSubCommand implements HaybaleSubCommand {
         sb.append("Server: ").append(build.brandName())
             .append(" ").append(build.asString(ServerBuildInfo.StringRepresentation.VERSION_FULL))
             .append(" (MC ").append(build.minecraftVersionName()).append(")\n");
+        final ServerLoadSnapshot load = captureServerLoad();
         final String processorName = HaybaleVersionFetcher.getProcessorName();
         final String cpuSummary = processorName != null
             ? processorName + " (" + runtime.availableProcessors() + ")"
@@ -155,7 +156,13 @@ public final class DiagnosticsSubCommand implements HaybaleSubCommand {
             .append(" | OS: ").append(System.getProperty("os.name")).append(' ').append(System.getProperty("os.arch"))
             .append(" | CPU: ").append(cpuSummary)
             .append(" | Heap: ").append(usedMb).append(" MB / ").append(maxMb > 0 ? maxMb + " MB" : "unlimited").append('\n');
-        sb.append("Region Scheduler: ").append(schedulerInfo).append('\n');
+        sb.append("Region Scheduler: ").append(schedulerInfo);
+        if (load != null) {
+            sb.append(" | Worlds: ").append(load.worlds())
+                .append(" | Active Regions: ").append(load.activeRegions())
+                .append(" | Players: ").append(load.players());
+        }
+        sb.append('\n');
         sb.append('\n');
         sb.append("--- Compatibility Policy ---\n");
         sb.append("enabled: ").append(config.enabled()).append('\n');
@@ -168,6 +175,7 @@ public final class DiagnosticsSubCommand implements HaybaleSubCommand {
         sb.append("bridges: teleportAsync=").append(config.legacyTeleportAsyncBridge())
             .append(", worldTimeWeather=").append(config.globalWorldTimeWeatherBridge())
             .append(", worldSettings=").append(config.globalWorldSettingsBridge())
+            .append(", consoleCmd=").append(config.globalConsoleCommandDispatchBridge())
             .append(", offRegionTps=").append(config.offRegionTpsFallbackBridge()).append('\n');
         sb.append("recordRuntimeFailures: ").append(config.recordRuntimeFailures())
             .append(" (maxSamplesPerPlugin=").append(config.maxFailureSamplesPerPlugin()).append(")\n");
@@ -179,6 +187,7 @@ public final class DiagnosticsSubCommand implements HaybaleSubCommand {
             .append(", teleportAsync=").append(registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.LEGACY_TELEPORT_ASYNC))
             .append(", worldTimeWeather=").append(registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_TIME_WEATHER))
             .append(", worldSettings=").append(registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS))
+            .append(", consoleCmd=").append(registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND))
             .append(", offRegionTps=").append(registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.OFF_REGION_TPS_FALLBACK))
             .append(")\n");
         sb.append('\n');
@@ -196,6 +205,8 @@ public final class DiagnosticsSubCommand implements HaybaleSubCommand {
             sb.append(" - ").append(record.name()).append(" (").append(record.version()).append(")")
                 .append(" [").append(record.status().name()).append(']')
                 .append(" declaredFolia=").append(record.declaredFoliaSupported())
+                .append(" legacyTasks(async=").append(record.legacyAsyncTasks())
+                .append(", sync=").append(record.legacySyncTasks()).append(')')
                 .append(" failures=").append(record.totalFailures())
                 .append(" (thread=").append(record.threadViolations())
                 .append(", scheduler=").append(record.schedulerErrors())
@@ -249,11 +260,21 @@ public final class DiagnosticsSubCommand implements HaybaleSubCommand {
             .append(Component.text(" ----", MUTED, TextDecoration.BOLD))
             .appendNewline();
 
+        final ServerLoadSnapshot load = captureServerLoad();
         builder.append(Component.text(" Region Scheduler: ", PRIMARY))
             .append(Component.text(schedulerInfo, INFORMATION))
             .append(Component.text(" | Telemetry: ", PRIMARY))
             .append(Component.text(config.recordRuntimeFailures() ? "ON" : "OFF", INFORMATION))
             .appendNewline();
+
+        if (load != null) {
+            builder.append(Component.text(" Server Load: ", PRIMARY))
+                .append(Component.text(
+                    "worlds=" + load.worlds() + ", regions=" + load.activeRegions() + ", players=" + load.players(),
+                    INFORMATION
+                ))
+                .appendNewline();
+        }
 
         builder.append(Component.text(" Heap: ", PRIMARY))
             .append(Component.text(usedMb + " MB / " + (maxMb > 0 ? maxMb + " MB" : "unlimited"), INFORMATION))
@@ -268,6 +289,7 @@ public final class DiagnosticsSubCommand implements HaybaleSubCommand {
                     + ", tp=" + registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.LEGACY_TELEPORT_ASYNC)
                     + ", timeWeather=" + registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_TIME_WEATHER)
                     + ", worldSettings=" + registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS)
+                    + ", consoleCmd=" + registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND)
                     + ", tps=" + registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.OFF_REGION_TPS_FALLBACK) + ")",
                 INFORMATION
             ))
@@ -300,6 +322,48 @@ public final class DiagnosticsSubCommand implements HaybaleSubCommand {
             }
         }
 
+        final List<HaybaleCompatibilityRegistry.PluginRecord> topBridged = registry.getAllRecords().stream()
+            .filter(r -> (r.legacyAsyncTasks() + r.legacySyncTasks()) > 0L)
+            .sorted(Comparator.comparingLong((HaybaleCompatibilityRegistry.PluginRecord r) -> r.legacyAsyncTasks() + r.legacySyncTasks()).reversed())
+            .limit(5)
+            .toList();
+
+        if (!topBridged.isEmpty()) {
+            builder.appendNewline().append(Component.text(" Top Legacy Scheduler Users:", PRIMARY));
+            for (final HaybaleCompatibilityRegistry.PluginRecord record : topBridged) {
+                builder.appendNewline()
+                    .append(Component.text("  - " + record.name(), INFORMATION, TextDecoration.BOLD))
+                    .append(Component.text(
+                        ": async=" + record.legacyAsyncTasks() + ", sync=" + record.legacySyncTasks(),
+                        MUTED
+                    ));
+            }
+        }
+
         return builder.build();
+    }
+
+    private record ServerLoadSnapshot(int worlds, int activeRegions, int players) {
+    }
+
+    private static @org.jspecify.annotations.Nullable ServerLoadSnapshot captureServerLoad() {
+        try {
+            final net.minecraft.server.MinecraftServer server = net.minecraft.server.MinecraftServer.getServer();
+            if (server == null) {
+                return null;
+            }
+            int worlds = 0;
+            final int[] regions = new int[1];
+            for (final net.minecraft.server.level.ServerLevel level : server.getAllLevels()) {
+                worlds++;
+                if (level.regioniser != null) {
+                    level.regioniser.computeForAllRegions(region -> regions[0]++);
+                }
+            }
+            final int players = server.getPlayerList() != null ? server.getPlayerCount() : 0;
+            return new ServerLoadSnapshot(worlds, regions[0], players);
+        } catch (final Throwable ignored) {
+            return null;
+        }
     }
 }

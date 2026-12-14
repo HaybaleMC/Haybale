@@ -40,6 +40,7 @@ Haybale helps bridge that gap without breaking Folia's rules:
 | **Sync Scheduler** | Runs on the caller's region when called from a region thread; off-region follows `legacy-sync-mode` (`CALLER_REGION_OR_GLOBAL` by default). | Throws (default Folia behavior) |
 | **Entity / Player Teleport** | Forwards `Entity#teleport` and `Player#teleport` to `teleportAsync(...)` without blocking tick threads. | Throws `UnsupportedOperationException` |
 | **World Time, Weather & Settings** | Checks arguments first, then queues off-global `setTime`, `setFullTime`, weather, `setPVP`, `setHardcore`, `setSpawnLimit`, and `setTicksPerSpawns` calls onto the global tick thread. | Throws `ensureGlobalTickThread` |
+| **Console Commands** | Queues off-global `Bukkit#dispatchCommand(ConsoleCommandSender, ...)` calls onto the global tick thread. | Throws `ensureGlobalTickThread` |
 | **Paper / Bukkit APIs** | Thread-safe `MetadataStoreBase` and `PermissibleBase` (with Folia timed attachments), real `getTickTimes()`, and safe off-region `getTPS()` / `getAverageTickTime()` fallback. | Default Folia/Canvas behavior |
 
 ### 3. Error Tracking
@@ -66,6 +67,7 @@ Haybale works out of the box with `ALLOW_UNMARKED` and `CALLER_REGION_OR_GLOBAL`
 ```yaml
 compatibility:
   enabled: true
+  check-for-updates: true
 
   plugin-loading:
     mode: ALLOW_UNMARKED # STRICT | EXPERIMENTAL | ALLOW_UNMARKED
@@ -82,6 +84,7 @@ compatibility:
     legacy-teleport-async: true
     global-world-time-weather: true
     global-world-settings: true
+    global-console-command-dispatch: true
     off-region-tps-fallback: true
 
   diagnostics:
@@ -100,10 +103,11 @@ All Haybale commands live under `/haybale` (permission `haybale.command.<subcomm
 | `/haybale version` | Shows build info, Minecraft version, Java/OS/CPU info, and cached release status. |
 | `/haybale compatibility` | Shows active config, bridge toggles, plugin status counts, and failure totals. |
 | `/haybale compatibility plugins` | Lists all evaluated plugins with their status and failure count. |
-| `/haybale compatibility inspect <plugin>` | Shows why a plugin was loaded/blocked, error counts, and recent errors. |
+| `/haybale compatibility failures` | Lists only plugins with recorded failures, sorted highest-first (`haybale.command.compatibility.failures`). |
+| `/haybale compatibility inspect <plugin>` | Shows why a plugin was loaded/blocked, bridged legacy task counts, error counts, and recent errors. |
 | `/haybale compatibility reload` | Reloads `config/haybale.yml` (invalid YAML keeps the current config). |
 | `/haybale compatibility clear` | Resets error counts without restarting (`haybale.command.compatibility.clear`). |
-| `/haybale diagnostics` | Shows active region scheduler, memory/CPU, bridge hit counts, and top failing plugins. |
+| `/haybale diagnostics` | Shows active region scheduler, worlds/regions/players, memory/CPU, bridge hit counts, top legacy scheduler users, and top failing plugins. |
 | `/haybale diagnostics report` | Saves a plain-text diagnostics report to `logs/haybale-diagnostics-<timestamp>.txt` (`haybale.command.diagnostics.report`). |
 
 ---
@@ -155,6 +159,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-benchmarks.ps1 -ServerJar
 
 ## Docs
 
+- [Website](https://haybalemc.github.io/) (`HaybaleMC.github.io`)
 - [Documentation Site](https://haybalemc.github.io/docs/) (`HaybaleMC/docs`)
 - [Pterodactyl Egg (`egg-haybale.json`)](docs/pterodactyl/egg-haybale.json)
 - [Development & Release Guide](docs/DEVELOPMENT_GUIDELINES.md)

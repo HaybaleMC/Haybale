@@ -41,6 +41,9 @@ All upstream Canvas `base/`, `files/`, and `sources/` patches are untouched. Hay
 - `canvas-server/paper-patches/features/0008-HB-05-Legacy-Entity-Teleport-Async-Bridge.patch` (`CraftEntity.java`, `CraftPlayer.java`)
 - `canvas-server/paper-patches/features/0009-HB-05-Configurable-Off-Region-TPS-Fallback.patch` (`CraftServer.java`)
 - `canvas-server/paper-patches/features/0010-HB-05-Global-Tick-World-Settings-Bridge.patch` (`CraftWorld.java`)
+- `canvas-server/paper-patches/features/0011-HB-05-Global-Tick-Console-Command-Dispatch-Bridge.patch` (`CraftServer.java`)
+- `canvas-server/paper-patches/features/0012-HB-01-bStats-Compatibility-Mode-Chart.patch` (`Metrics.java`)
+- `canvas-server/paper-patches/features/0013-HB-06-Remaining-Unsupported-API-Attribution.patch` (`MCUtil.java`, `SparksFly.java`)
 - `canvas-server/build.gradle.kts.patch` (manifest branding, reproducible `Build-Time`, Paper-style JAR name)
 
 ---

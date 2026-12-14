@@ -24,6 +24,7 @@ import org.jspecify.annotations.NullMarked;
  * <ul>
  *   <li>{@code /haybale compatibility}</li>
  *   <li>{@code /haybale compatibility plugins}</li>
+ *   <li>{@code /haybale compatibility failures}</li>
  *   <li>{@code /haybale compatibility inspect <plugin>}</li>
  *   <li>{@code /haybale compatibility reload}</li>
  *   <li>{@code /haybale compatibility clear}</li>
@@ -67,6 +68,14 @@ public final class CompatibilitySubCommand implements HaybaleSubCommand {
                 .executes(cmdContext -> {
                     cmdContext.getSource().getBukkitSender().sendMessage(
                         buildPluginListComponent(HaybaleCompatibilityManager.getRegistry())
+                    );
+                    return Command.SINGLE_SUCCESS;
+                }))
+            .then(LiteralArgumentBuilder.<CommandSourceStack>literal("failures")
+                .requires(HaybaleCommands.permission("compatibility.failures"))
+                .executes(cmdContext -> {
+                    cmdContext.getSource().getBukkitSender().sendMessage(
+                        buildFailuresComponent(HaybaleCompatibilityManager.getRegistry())
                     );
                     return Command.SINGLE_SUCCESS;
                 }))
@@ -169,6 +178,7 @@ public final class CompatibilitySubCommand implements HaybaleSubCommand {
                 "teleportAsync=" + config.legacyTeleportAsyncBridge()
                     + ", worldTimeWeather=" + config.globalWorldTimeWeatherBridge()
                     + ", worldSettings=" + config.globalWorldSettingsBridge()
+                    + ", consoleCmd=" + config.globalConsoleCommandDispatchBridge()
                     + ", offRegionTps=" + config.offRegionTpsFallbackBridge(),
                 INFORMATION
             ))
@@ -218,6 +228,62 @@ public final class CompatibilitySubCommand implements HaybaleSubCommand {
         return builder.build();
     }
 
+    public static Component buildFailuresComponent(final HaybaleCompatibilityRegistry registry) {
+        final List<HaybaleCompatibilityRegistry.PluginRecord> failing = registry.getAllRecords().stream()
+            .filter(r -> r.totalFailures() > 0L)
+            .sorted(java.util.Comparator.comparingLong(HaybaleCompatibilityRegistry.PluginRecord::totalFailures).reversed()
+                .thenComparing(HaybaleCompatibilityRegistry.PluginRecord::name, String.CASE_INSENSITIVE_ORDER))
+            .toList();
+        final long unattributedThread = registry.unattributedThreadViolations();
+        final long unattributedApi = registry.unattributedUnsupportedApiErrors();
+
+        final TextComponent.Builder builder = Component.text()
+            .append(Component.text("---- ", MUTED, TextDecoration.BOLD))
+            .append(Component.text("Haybale Failing Plugins (" + failing.size() + ")", HEADER, TextDecoration.BOLD))
+            .append(Component.text(" ----", MUTED, TextDecoration.BOLD));
+
+        if (failing.isEmpty() && unattributedThread == 0L && unattributedApi == 0L) {
+            builder.appendNewline().append(Component.text(" No recorded runtime failures.", GREEN));
+            return builder.build();
+        }
+
+        for (final HaybaleCompatibilityRegistry.PluginRecord record : failing) {
+            builder.appendNewline()
+                .append(Component.text(" - ", MUTED))
+                .append(Component.text(record.name(), INFORMATION, TextDecoration.BOLD))
+                .append(Component.text(" [" + record.status().name() + "] ", colorForStatus(record.status())))
+                .append(Component.text(
+                    "total=" + record.totalFailures()
+                        + " (thread=" + record.threadViolations()
+                        + ", scheduler=" + record.schedulerErrors()
+                        + ", api=" + record.unsupportedApiErrors()
+                        + ", events=" + record.eventFailures() + ")",
+                    RED
+                ));
+            final List<HaybaleCompatibilityRegistry.FailureSample> samples = record.recentSamples();
+            if (!samples.isEmpty()) {
+                final HaybaleCompatibilityRegistry.FailureSample last = samples.get(samples.size() - 1);
+                builder.appendNewline()
+                    .append(Component.text("   last [" + last.category().name() + "]: ", YELLOW))
+                    .append(Component.text(last.message(), MUTED));
+            }
+        }
+
+        if (unattributedThread > 0L || unattributedApi > 0L) {
+            builder.appendNewline()
+                .append(Component.text(" Unattributed: ", PRIMARY))
+                .append(Component.text(
+                    "threadViolations=" + unattributedThread + ", unsupportedApi=" + unattributedApi,
+                    YELLOW
+                ));
+        }
+
+        builder.appendNewline()
+            .append(Component.text(" Run '/haybale compatibility inspect <plugin>' for recent samples.", MUTED));
+
+        return builder.build();
+    }
+
     public static Component buildInspectComponent(final String pluginName, final HaybaleCompatibilityRegistry registry) {
         final Optional<HaybaleCompatibilityRegistry.PluginRecord> found = registry.getRecord(pluginName);
         if (found.isEmpty()) {
@@ -239,6 +305,13 @@ public final class CompatibilitySubCommand implements HaybaleSubCommand {
 
         builder.append(Component.text(" Policy Reason: ", PRIMARY))
             .append(Component.text(record.decisionReason(), INFORMATION))
+            .appendNewline();
+
+        builder.append(Component.text(" Bridged Legacy Tasks: ", PRIMARY))
+            .append(Component.text(
+                "async=" + record.legacyAsyncTasks() + ", sync=" + record.legacySyncTasks(),
+                INFORMATION
+            ))
             .appendNewline();
 
         builder.append(Component.text(" Runtime Failures: ", PRIMARY))

@@ -212,6 +212,26 @@ public final class HaybaleVersionFetcher implements VersionFetcher {
         return ProcessorNameHolder.NAME;
     }
 
+    public static void scheduleStartupUpdateCheck(final org.slf4j.Logger logger) {
+        final ServerBuildInfo buildInfo = ServerBuildInfo.buildInfo();
+        if (buildInfo.buildNumber().isEmpty()) {
+            return;
+        }
+        java.util.concurrent.CompletableFuture.runAsync(() -> {
+            final UpdateStatus status = fetchUpdateStatus(buildInfo);
+            if (status.state() == UpdateState.BEHIND && status.distance() > 0 && status.latestTag() != null) {
+                final String buildsLabel = status.distance() == 1 ? "1 build" : status.distance() + " builds";
+                logger.warn(
+                    "You are running {} behind the latest Haybale release ({}). Download: {}{}",
+                    buildsLabel,
+                    status.latestTag(),
+                    RELEASES_PAGE_BASE,
+                    status.latestTag()
+                );
+            }
+        });
+    }
+
     static UpdateStatus fetchUpdateStatus(final ServerBuildInfo buildInfo) {
         final OptionalInt buildNumber = buildInfo.buildNumber();
         if (buildNumber.isEmpty()) {

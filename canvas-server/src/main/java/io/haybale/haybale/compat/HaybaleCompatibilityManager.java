@@ -151,6 +151,44 @@ public final class HaybaleCompatibilityManager {
     }
 
     /**
+     * Safely queues off-global {@code Server#dispatchCommand(ConsoleCommandSender, String)} calls
+     * onto the global tick thread when compatibility mode and
+     * {@code compatibility.bridges.global-console-command-dispatch} are enabled.
+     * <p>
+     * Never weakens {@code RegionizedServer#ensureGlobalTickThread}: returns {@code false} when
+     * already on the global tick thread, when disabled, or before region ticking has started.
+     */
+    public static boolean canDispatchConsoleCommandToGlobalTick() {
+        return !io.papermc.paper.threadedregions.RegionizedServer.isGlobalTickThread()
+            && activeConfig.enabled()
+            && activeConfig.globalConsoleCommandDispatchBridge()
+            && io.papermc.paper.threadedregions.TickRegions.hasStarted();
+    }
+
+    public static boolean tryDispatchConsoleCommandToGlobalTick(final Runnable task) {
+        return tryDispatchConsoleCommandToGlobalTick(
+            task,
+            io.papermc.paper.threadedregions.RegionizedServer.isGlobalTickThread(),
+            io.papermc.paper.threadedregions.TickRegions.hasStarted(),
+            runnable -> io.papermc.paper.threadedregions.RegionizedServer.getInstance().addTask(runnable)
+        );
+    }
+
+    static boolean tryDispatchConsoleCommandToGlobalTick(
+        final Runnable task,
+        final boolean isGlobalTickThread,
+        final boolean tickRegionsStarted,
+        final java.util.function.Consumer<Runnable> globalTaskEnqueuer
+    ) {
+        if (isGlobalTickThread || !activeConfig.enabled() || !activeConfig.globalConsoleCommandDispatchBridge() || !tickRegionsStarted) {
+            return false;
+        }
+        globalTaskEnqueuer.accept(task);
+        REGISTRY.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND);
+        return true;
+    }
+
+    /**
      * Returns whether legacy synchronous {@code Entity#teleport(...)} calls should be bridged
      * safely onto Folia/Canvas {@code teleportAsync(...)} without blocking the calling tick thread.
      */
@@ -193,6 +231,14 @@ public final class HaybaleCompatibilityManager {
      */
     public static void logStartupSummary() {
         LOGGER.info(formatStartupSummary(activeConfig, REGISTRY));
+        if (activeConfig.checkForUpdates()) {
+            io.haybale.haybale.version.HaybaleVersionFetcher.scheduleStartupUpdateCheck(LOGGER);
+        }
+    }
+
+    public static String getBStatsCompatibilityMode() {
+        final HaybaleCompatibilityConfig config = activeConfig;
+        return config.enabled() ? config.pluginLoadingMode().name() : "DISABLED";
     }
 
     public static String formatStartupSummary(

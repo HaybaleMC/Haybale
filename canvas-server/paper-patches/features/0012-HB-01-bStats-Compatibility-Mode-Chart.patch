@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: realpeyaj <princejohnguadz271@gmail.com>
+Date: Mon, 14 Dec 2026 22:00:31 +0800
+Subject: [PATCH] HB-01 bStats Compatibility Mode Chart
+
+Problem: bStats did not report which Haybale compatibility loading mode servers run.
+
+Implementation: Add a compatibility_mode SimplePie chart backed by HaybaleCompatibilityManager#getBStatsCompatibilityMode().
+
+Tests: io.haybale.haybale.compat.HaybaleDiagnosticsTest
+
+Upstream-Ownership: Haybale-owned (isolated feature patch on top of Canvas)
+
+diff --git a/src/main/java/com/destroystokyo/paper/Metrics.java b/src/main/java/com/destroystokyo/paper/Metrics.java
+index 4d59974f51a6b73ad6b9c14a6839f83a4c0369da..c18804c02c861a08514cf3fb66c527679a2e7582 100644
+--- a/src/main/java/com/destroystokyo/paper/Metrics.java
++++ b/src/main/java/com/destroystokyo/paper/Metrics.java
+@@ -618,6 +618,7 @@ public class Metrics {
+                 }
+                 // Haybale start - HB-01 - Haybale branding
+                 metrics.addCustomChart(new Metrics.SimplePie("haybale_version", () -> paperVersion));
++                metrics.addCustomChart(new Metrics.SimplePie("compatibility_mode", io.haybale.haybale.compat.HaybaleCompatibilityManager::getBStatsCompatibilityMode));
+                 final io.papermc.paper.configuration.GlobalConfiguration paperGlobal = io.papermc.paper.configuration.GlobalConfiguration.get();
+                 if (paperGlobal != null) {
+                     metrics.addCustomChart(new Metrics.SimplePie("scheduler_type", () -> paperGlobal.threadedRegions.scheduler.name()));

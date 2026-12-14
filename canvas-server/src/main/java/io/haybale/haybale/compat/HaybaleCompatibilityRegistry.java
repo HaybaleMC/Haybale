@@ -37,6 +37,7 @@ public final class HaybaleCompatibilityRegistry {
         LEGACY_TELEPORT_ASYNC,
         GLOBAL_WORLD_TIME_WEATHER,
         GLOBAL_WORLD_SETTINGS,
+        GLOBAL_CONSOLE_COMMAND,
         OFF_REGION_TPS_FALLBACK
     }
 
@@ -63,6 +64,8 @@ public final class HaybaleCompatibilityRegistry {
         private final AtomicLong schedulerErrors = new AtomicLong();
         private final AtomicLong unsupportedApiErrors = new AtomicLong();
         private final AtomicLong eventFailures = new AtomicLong();
+        private final LongAdder legacyAsyncTasks = new LongAdder();
+        private final LongAdder legacySyncTasks = new LongAdder();
 
         private final ConcurrentLinkedDeque<FailureSample> recentSamples = new ConcurrentLinkedDeque<>();
         private final AtomicInteger sampleCount = new AtomicInteger();
@@ -136,6 +139,22 @@ public final class HaybaleCompatibilityRegistry {
             return this.eventFailures.get();
         }
 
+        public long legacyAsyncTasks() {
+            return this.legacyAsyncTasks.sum();
+        }
+
+        public long legacySyncTasks() {
+            return this.legacySyncTasks.sum();
+        }
+
+        void recordLegacyAsyncTask() {
+            this.legacyAsyncTasks.increment();
+        }
+
+        void recordLegacySyncTask() {
+            this.legacySyncTasks.increment();
+        }
+
         public List<FailureSample> recentSamples() {
             return List.copyOf(this.recentSamples);
         }
@@ -188,6 +207,19 @@ public final class HaybaleCompatibilityRegistry {
 
     public void recordBridgeHit(final BridgeType type) {
         this.bridgeHits.get(Objects.requireNonNull(type, "type")).increment();
+    }
+
+    public void recordPluginLegacyTask(final String pluginName, final boolean sync) {
+        this.recordBridgeHit(sync ? BridgeType.LEGACY_SYNC_SCHEDULER : BridgeType.LEGACY_ASYNC_SCHEDULER);
+        final PluginRecord record = this.records.get(HaybaleCompatibilityConfig.normalizePluginName(pluginName));
+        if (record == null) {
+            return;
+        }
+        if (sync) {
+            record.recordLegacySyncTask();
+        } else {
+            record.recordLegacyAsyncTask();
+        }
     }
 
     public long bridgeHits(final BridgeType type) {

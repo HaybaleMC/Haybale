@@ -10,6 +10,19 @@ Release tags follow Paper's format: `v<mcVersion>-<build>` (for example, `v26.3-
 
 ---
 
+## [26.3-6] - 2026-12-14
+
+### Added
+- **Console Command Dispatch Bridge:** Off-global `Bukkit#dispatchCommand(ConsoleCommandSender, ...)` calls now queue safely onto the global tick thread via `RegionizedServer#addTask` (`compatibility.bridges.global-console-command-dispatch`, default `true`, hot-reloadable) with a `GLOBAL_CONSOLE_COMMAND` bridge counter.
+- **Per-Plugin Legacy Scheduler Hits:** `/haybale compatibility inspect <plugin>` and `/haybale diagnostics report` now show per-plugin bridged legacy task counts (`async`, `sync`).
+- **Async Startup Update Notice:** Optional off-thread GitHub Releases check after startup (`compatibility.check-for-updates`, default `true`) that logs one notice if a newer build is out and pre-warms `/haybale version`.
+- **bStats Compatibility Mode Chart:** Added a `compatibility_mode` SimplePie chart (`ALLOW_UNMARKED`, `EXPERIMENTAL`, `STRICT`, `DISABLED`) in `Metrics.java`.
+- **Failing Plugins Filter:** Added `/haybale compatibility failures` (`haybale.command.compatibility.failures`) to list only failing plugins sorted by failure count plus recent error summary.
+- **Server Load Context in Diagnostics:** `/haybale diagnostics` and `/haybale diagnostics report` now include loaded worlds, active regions, online players, and top legacy scheduler users.
+- **Remaining `UNSUPPORTED_API` Hooks & Startup Advisories:** Added `UNSUPPORTED_API` attribution on `MCUtil#ensureMain` and `SparksFly#executeMainThreadTasks` (`0013-HB-06-Remaining-Unsupported-API-Attribution.patch`), plus log-only startup advisories for unmarked known-incompatible plugins (`Multiverse-Core`, Paper `FastAsyncWorldEdit`).
+
+---
+
 ## [26.3-5] - 2026-12-14
 
 ### Added

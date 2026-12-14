@@ -158,19 +158,24 @@ class HaybaleApiCompatibilityTest {
             assertFalse(HaybaleCompatibilityManager.tryDispatchToGlobalTick(task, false, false, queued::add));
             assertFalse(HaybaleCompatibilityManager.tryDispatchWorldSettingsToGlobalTick(task, true, true, queued::add));
             assertFalse(HaybaleCompatibilityManager.tryDispatchWorldSettingsToGlobalTick(task, false, false, queued::add));
+            assertFalse(HaybaleCompatibilityManager.tryDispatchConsoleCommandToGlobalTick(task, true, true, queued::add));
+            assertFalse(HaybaleCompatibilityManager.tryDispatchConsoleCommandToGlobalTick(task, false, false, queued::add));
             assertTrue(queued.isEmpty());
 
             assertTrue(HaybaleCompatibilityManager.tryDispatchToGlobalTick(task, false, true, queued::add));
             assertTrue(HaybaleCompatibilityManager.tryDispatchWorldSettingsToGlobalTick(task, false, true, queued::add));
-            assertEquals(2, queued.size());
+            assertTrue(HaybaleCompatibilityManager.tryDispatchConsoleCommandToGlobalTick(task, false, true, queued::add));
+            assertEquals(3, queued.size());
             assertEquals(1L, HaybaleCompatibilityManager.getRegistry().bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_TIME_WEATHER));
             assertEquals(1L, HaybaleCompatibilityManager.getRegistry().bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS));
+            assertEquals(1L, HaybaleCompatibilityManager.getRegistry().bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND));
 
             // Disabled: never dispatches off-global so strict Folia enforcement runs untouched
             HaybaleCompatibilityManager.setConfigForTesting(HaybaleCompatibilityConfig.strictFallback());
             assertFalse(HaybaleCompatibilityManager.tryDispatchToGlobalTick(task, false, true, queued::add));
             assertFalse(HaybaleCompatibilityManager.tryDispatchWorldSettingsToGlobalTick(task, false, true, queued::add));
-            assertEquals(2, queued.size());
+            assertFalse(HaybaleCompatibilityManager.tryDispatchConsoleCommandToGlobalTick(task, false, true, queued::add));
+            assertEquals(3, queued.size());
         } finally {
             HaybaleCompatibilityManager.setConfigForTesting(previous);
             HaybaleCompatibilityManager.getRegistry().resetBridgeHits();
@@ -208,6 +213,7 @@ class HaybaleApiCompatibilityTest {
             assertFalse(HaybaleCompatibilityManager.shouldBridgeLegacyTeleport(true));
             assertFalse(HaybaleCompatibilityManager.tryDispatchToGlobalTick(() -> { }, false, true, r -> { }));
             assertFalse(HaybaleCompatibilityManager.tryDispatchWorldSettingsToGlobalTick(() -> { }, false, true, r -> { }));
+            assertFalse(HaybaleCompatibilityManager.tryDispatchConsoleCommandToGlobalTick(() -> { }, false, true, r -> { }));
             assertFalse(HaybaleCompatibilityManager.shouldFallbackOffRegionTps());
 
             // Non-blocking resolution: in-flight returns true immediately without blocking

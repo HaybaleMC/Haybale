@@ -28,6 +28,7 @@ import org.yaml.snakeyaml.constructor.SafeConstructor;
 @NullMarked
 public record HaybaleCompatibilityConfig(
     boolean enabled,
+    boolean checkForUpdates,
     PluginLoadingMode pluginLoadingMode,
     Set<String> approvedUnmarkedPlugins,
     Set<String> blockedPlugins,
@@ -38,6 +39,7 @@ public record HaybaleCompatibilityConfig(
     boolean legacyTeleportAsyncBridge,
     boolean globalWorldTimeWeatherBridge,
     boolean globalWorldSettingsBridge,
+    boolean globalConsoleCommandDispatchBridge,
     boolean offRegionTpsFallbackBridge,
     boolean recordRuntimeFailures,
     int maxFailureSamplesPerPlugin
@@ -59,6 +61,8 @@ public record HaybaleCompatibilityConfig(
         compatibility:
           # Master switch for Haybale compatibility features (default: true).
           enabled: true
+          # Check GitHub Releases asynchronously once after startup and log a notice if a newer build is available.
+          check-for-updates: true
 
           plugin-loading:
             # STRICT: Only plugins declaring folia-supported or canvas-supported may load.
@@ -93,6 +97,8 @@ public record HaybaleCompatibilityConfig(
             global-world-time-weather: true
             # Safely dispatch off-global void World settings setters (PVP, hardcore, spawn limits, ticks per spawns) onto the global tick thread.
             global-world-settings: true
+            # Safely queue off-global Bukkit#dispatchCommand(ConsoleCommandSender, ...) calls onto the global tick thread.
+            global-console-command-dispatch: true
             # Allow off-region Bukkit#getTPS() and getAverageTickTime() to fall back to synchronized global tick metrics.
             off-region-tps-fallback: true
 
@@ -146,6 +152,7 @@ public record HaybaleCompatibilityConfig(
     ) {
         this(
             enabled,
+            true,
             pluginLoadingMode,
             approvedUnmarkedPlugins,
             blockedPlugins,
@@ -154,6 +161,7 @@ public record HaybaleCompatibilityConfig(
             legacySyncSchedulerMode,
             globalSyncApprovedPlugins,
             legacyTeleportAsyncBridge,
+            globalWorldTimeWeatherBridge,
             globalWorldTimeWeatherBridge,
             globalWorldTimeWeatherBridge,
             offRegionTpsFallbackBridge,
@@ -176,6 +184,7 @@ public record HaybaleCompatibilityConfig(
     ) {
         this(
             enabled,
+            true,
             pluginLoadingMode,
             approvedUnmarkedPlugins,
             blockedPlugins,
@@ -183,6 +192,7 @@ public record HaybaleCompatibilityConfig(
             legacyAsyncSchedulerBridge,
             legacySyncSchedulerMode,
             globalSyncApprovedPlugins,
+            enabled,
             enabled,
             enabled,
             enabled,
@@ -195,6 +205,7 @@ public record HaybaleCompatibilityConfig(
     public static HaybaleCompatibilityConfig defaults() {
         return new HaybaleCompatibilityConfig(
             true,
+            true,
             PluginLoadingMode.ALLOW_UNMARKED,
             Set.of(),
             Set.of(),
@@ -202,6 +213,7 @@ public record HaybaleCompatibilityConfig(
             true,
             LegacySyncSchedulerMode.CALLER_REGION_OR_GLOBAL,
             Set.of(),
+            true,
             true,
             true,
             true,
@@ -218,6 +230,7 @@ public record HaybaleCompatibilityConfig(
     public static HaybaleCompatibilityConfig strictFallback() {
         return new HaybaleCompatibilityConfig(
             false,
+            false,
             PluginLoadingMode.STRICT,
             Set.of(),
             Set.of(),
@@ -225,6 +238,7 @@ public record HaybaleCompatibilityConfig(
             false,
             LegacySyncSchedulerMode.REJECT,
             Set.of(),
+            false,
             false,
             false,
             false,
@@ -292,6 +306,7 @@ public record HaybaleCompatibilityConfig(
         }
 
         final boolean enabled = getBoolean(compatMap, "enabled", true, "compatibility.enabled");
+        final boolean checkForUpdates = getBoolean(compatMap, "check-for-updates", true, "compatibility.check-for-updates");
 
         final Map<?, ?> pluginLoadingMap = getOptionalMap(compatMap, "plugin-loading");
         final PluginLoadingMode loadingMode = getEnum(
@@ -357,6 +372,12 @@ public record HaybaleCompatibilityConfig(
             true,
             "compatibility.bridges.global-world-settings"
         );
+        final boolean globalConsoleCommandDispatchBridge = getBoolean(
+            bridgesMap,
+            "global-console-command-dispatch",
+            true,
+            "compatibility.bridges.global-console-command-dispatch"
+        );
         final boolean offRegionTpsFallbackBridge = getBoolean(
             bridgesMap,
             "off-region-tps-fallback",
@@ -380,6 +401,7 @@ public record HaybaleCompatibilityConfig(
 
         return new HaybaleCompatibilityConfig(
             enabled,
+            checkForUpdates,
             loadingMode,
             approvedUnmarked,
             blocked,
@@ -390,6 +412,7 @@ public record HaybaleCompatibilityConfig(
             legacyTeleportAsyncBridge,
             globalWorldTimeWeatherBridge,
             globalWorldSettingsBridge,
+            globalConsoleCommandDispatchBridge,
             offRegionTpsFallbackBridge,
             recordFailures,
             maxSamples

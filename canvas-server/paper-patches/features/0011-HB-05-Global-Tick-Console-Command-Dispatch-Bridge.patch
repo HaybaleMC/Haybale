@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: realpeyaj <princejohnguadz271@gmail.com>
+Date: Mon, 14 Dec 2026 22:00:31 +0800
+Subject: [PATCH] HB-05 Global Tick Console Command Dispatch Bridge
+
+Problem: Many Paper GUI, menu, crate, shop, and vote plugins invoke Bukkit#dispatchCommand(Bukkit.getConsoleSender(), ...) from player region or async threads, hitting RegionizedServer#ensureGlobalTickThread.
+
+Implementation: When compatibility mode and global-console-command-dispatch are enabled and region ticking has started, queue off-global ConsoleCommandSender dispatchCommand calls onto RegionizedServer#addTask without weakening ensureGlobalTickThread or adding overhead on the global tick path.
+
+Tests: io.haybale.haybale.compat.HaybaleApiCompatibilityTest
+
+Upstream-Ownership: Haybale-owned (isolated feature patch on top of Canvas)
+
+diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServer.java b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
+index e5a6462e7c0571d3a2761be89ed133e926fbaf07..2377d6f63f85b02f12cc8aa629488363d9765d31 100644
+--- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
++++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
+@@ -912,6 +912,13 @@ public final class CraftServer implements Server {
+     public boolean dispatchCommand(CommandSender rawSender, String commandLine) {
+         Preconditions.checkArgument(rawSender != null, "sender cannot be null");
+         Preconditions.checkArgument(commandLine != null, "commandLine cannot be null");
++        // Haybale start - HB-05 - safe global-tick dispatch for off-global ConsoleCommandSender calls
++        if (rawSender instanceof ConsoleCommandSender
++            && io.haybale.haybale.compat.HaybaleCompatibilityManager.canDispatchConsoleCommandToGlobalTick()
++            && io.haybale.haybale.compat.HaybaleCompatibilityManager.tryDispatchConsoleCommandToGlobalTick(() -> this.dispatchCommand(rawSender, commandLine))) {
++            return true;
++        }
++        // Haybale end - HB-05
+         org.spigotmc.AsyncCatcher.catchOp("Command Dispatched Async: " + commandLine); // Spigot // Paper - Include command in error message
+         // Folia & Haybale start - region threading (HB-05: support BlockCommandSender, ProxiedCommandSender, RemoteConsoleCommandSender with strict ownership checks)
+         ensureCommandSenderThread(rawSender, 0);

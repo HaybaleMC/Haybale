@@ -29,15 +29,7 @@ Haybale forks [Canvas](https://github.com/CraftCanvasMC/Canvas) using Gradle and
 
 ## 2. Branches & Commits
 
-| Type | Branch | Commit prefix | Example |
-| :--- | :--- | :--- | :--- |
-| Feature | `feat/<name>` | `feat(<scope>): ...` | `feat(scheduler): add async bridge` |
-| Bug fix | `fix/<name>` | `fix(<scope>): ...` | `fix(compat): handle missing provides` |
-| Upstream sync | `chore/upstream-<ref>` | `chore(upstream): sync Canvas <sha>` | `chore(upstream): sync Canvas 0cb80d2c` |
-| Performance | `perf/<name>` | `perf(<scope>): ...` | `perf(diagnostics): cache cpu model` |
-| Docs / Tests | `docs/<name>`, `test/<name>` | `docs:` / `test:` | `docs: update compatibility list` |
-
-Keep commits small and focused. Do not put AI metadata, prompt logs, or AI co-author lines in commits.
+Keep commit messages short, plain, and focused (for example: `simplify docs`, `fix egg`, `add console cmd bridge`). Do not put AI metadata, prompt logs, or AI co-author lines in commits.
 
 ---
 

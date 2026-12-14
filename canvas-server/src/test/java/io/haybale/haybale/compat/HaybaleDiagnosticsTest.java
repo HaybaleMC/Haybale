@@ -71,6 +71,8 @@ class HaybaleDiagnosticsTest {
         final CommandNode<CommandSourceStack> compat = root.getChild("compatibility");
         assertNotNull(compat);
         assertNotNull(compat.getChild("plugins"));
+        final CommandNode<CommandSourceStack> failures = compat.getChild("failures");
+        assertNotNull(failures);
         assertNotNull(compat.getChild("reload"));
         final CommandNode<CommandSourceStack> clear = compat.getChild("clear");
         assertNotNull(clear);
@@ -316,22 +318,55 @@ class HaybaleDiagnosticsTest {
             new PluginCompatibilityDecision(true, PluginCompatibilityStatus.EXPERIMENTAL_APPROVED, "allowed", true));
         registry.recordRuntimeFailure("LegacyPlugin", HaybaleCompatibilityRegistry.FailureCategory.UNSUPPORTED_API, "CraftServer#unloadWorld", config);
 
-        registry.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.LEGACY_ASYNC_SCHEDULER);
+        registry.recordPluginLegacyTask("LegacyPlugin", false);
+        registry.recordPluginLegacyTask("LegacyPlugin", true);
         registry.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.LEGACY_TELEPORT_ASYNC);
         registry.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS);
+        registry.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND);
 
         final String report = DiagnosticsSubCommand.buildPlainTextReport(config, registry);
         assertTrue(report.contains("=== Haybale Diagnostics Report ==="), report);
-        assertTrue(report.contains("bridges: teleportAsync=true, worldTimeWeather=true, worldSettings=true, offRegionTps=true"), report);
+        assertTrue(report.contains("bridges: teleportAsync=true, worldTimeWeather=true, worldSettings=true, consoleCmd=true, offRegionTps=true"), report);
         assertTrue(report.contains("--- Bridge Usage ---"), report);
-        assertTrue(report.contains("total=3 (asyncTasks=1, syncTasks=0, teleportAsync=1, worldTimeWeather=0, worldSettings=1, offRegionTps=0)"), report);
-        assertTrue(report.contains("LegacyPlugin (2.0) [EXPERIMENTAL_APPROVED]"), report);
+        assertTrue(report.contains("total=5 (asyncTasks=1, syncTasks=1, teleportAsync=1, worldTimeWeather=0, worldSettings=1, consoleCmd=1, offRegionTps=0)"), report);
+        assertTrue(report.contains("LegacyPlugin (2.0) [EXPERIMENTAL_APPROVED] declaredFolia=false legacyTasks(async=1, sync=1)"), report);
         assertTrue(report.contains("CraftServer#unloadWorld"), report);
+
+        final String inspect = PlainTextComponentSerializer.plainText().serialize(
+            CompatibilitySubCommand.buildInspectComponent("LegacyPlugin", registry)
+        );
+        assertTrue(inspect.contains("Bridged Legacy Tasks: async=1, sync=1"), inspect);
 
         final String diagnostics = PlainTextComponentSerializer.plainText().serialize(
             DiagnosticsSubCommand.buildDiagnosticsComponent(config, registry)
         );
-        assertTrue(diagnostics.contains("Bridge Hits: total=3"), diagnostics);
+        assertTrue(diagnostics.contains("Bridge Hits: total=5"), diagnostics);
+        assertTrue(diagnostics.contains("Top Legacy Scheduler Users:"), diagnostics);
+        assertTrue(diagnostics.contains("LegacyPlugin: async=1, sync=1"), diagnostics);
+
+        final String failuresOnly = PlainTextComponentSerializer.plainText().serialize(
+            CompatibilitySubCommand.buildFailuresComponent(registry)
+        );
+        assertTrue(failuresOnly.contains("Haybale Failing Plugins (1)"), failuresOnly);
+        assertTrue(failuresOnly.contains("LegacyPlugin"), failuresOnly);
+        assertTrue(failuresOnly.contains("CraftServer#unloadWorld"), failuresOnly);
+
+        // Verify empty failures output cleanly
+        final String emptyFailures = PlainTextComponentSerializer.plainText().serialize(
+            CompatibilitySubCommand.buildFailuresComponent(new HaybaleCompatibilityRegistry())
+        );
+        assertTrue(emptyFailures.contains("No recorded runtime failures"), emptyFailures);
+
+        // Verify known-incompatible advisories only fire for unmarked plugins
+        assertNotNull(HaybalePluginLoadGate.getKnownIncompatibilityAdvisory("Multiverse-Core", false));
+        assertNotNull(HaybalePluginLoadGate.getKnownIncompatibilityAdvisory("FastAsyncWorldEdit", false));
+        assertEquals(null, HaybalePluginLoadGate.getKnownIncompatibilityAdvisory("Multiverse-Core", true));
+        assertEquals(null, HaybalePluginLoadGate.getKnownIncompatibilityAdvisory("LuckPerms", false));
+
+        HaybaleCompatibilityManager.setConfigForTesting(HaybaleCompatibilityConfig.defaults());
+        assertEquals("ALLOW_UNMARKED", HaybaleCompatibilityManager.getBStatsCompatibilityMode());
+        HaybaleCompatibilityManager.setConfigForTesting(HaybaleCompatibilityConfig.strictFallback());
+        assertEquals("DISABLED", HaybaleCompatibilityManager.getBStatsCompatibilityMode());
 
         final java.nio.file.Path written = DiagnosticsSubCommand.writeDiagnosticsReport(tempDir.resolve("logs"), report);
         assertTrue(java.nio.file.Files.exists(written));

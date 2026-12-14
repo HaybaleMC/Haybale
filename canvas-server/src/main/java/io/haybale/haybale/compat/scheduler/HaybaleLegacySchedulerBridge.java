@@ -169,7 +169,7 @@ public final class HaybaleLegacySchedulerBridge {
         }
 
         bridged.attachBacking(backing);
-        this.registry.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.LEGACY_ASYNC_SCHEDULER);
+        this.registry.recordPluginLegacyTask(plugin.getName(), false);
         return bridged;
     }
 
@@ -343,7 +343,7 @@ public final class HaybaleLegacySchedulerBridge {
             : regionScheduler.runDelayed(plugin, anchor.world(), anchor.chunkX(), anchor.chunkZ(), bridged::execute, delayTicks);
 
         bridged.attachBacking(backing);
-        this.registry.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.LEGACY_SYNC_SCHEDULER);
+        this.registry.recordPluginLegacyTask(plugin.getName(), true);
         return bridged;
     }
 
@@ -364,7 +364,7 @@ public final class HaybaleLegacySchedulerBridge {
             : globalScheduler.runDelayed(plugin, bridged::execute, delayTicks);
 
         bridged.attachBacking(backing);
-        this.registry.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.LEGACY_SYNC_SCHEDULER);
+        this.registry.recordPluginLegacyTask(plugin.getName(), true);
         return bridged;
     }
 
