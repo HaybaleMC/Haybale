@@ -62,6 +62,10 @@ Keep commits small and focused. Do not put AI metadata, prompt logs, or AI co-au
    powershell -ExecutionPolicy Bypass -File .\scripts\run-integration-tests.ps1
    ```
 8. Add server software changes (features, bridges, commands, config, runtime fixes — not CI/docs chores) under `## [Unreleased]` in [CHANGELOG.md](../CHANGELOG.md).
+9. Update connected docs and repos whenever user-facing behavior changes:
+   - `README.md` & `docs/` in `HaybaleMC/Haybale` (config, commands, tested plugins, Pterodactyl egg if startup/release layout changes).
+   - [HaybaleMC/docs](https://github.com/HaybaleMC/docs) (`guide/`, `compatibility/`, `development/`) so the live docs site stays in sync.
+   - [HaybaleMC/.github](https://github.com/HaybaleMC/.github) if organization links, repos, or project descriptions change.
 
 ---
 
@@ -148,4 +152,4 @@ GitHub Actions (`.github/workflows/haybale-ci-release.yml`) runs tests, builds t
 3. Confirm upstream Canvas `base/`, `files/`, and `sources/` patches are untouched.
 4. Rebuild modified Haybale patches (`--max-workers=1`).
 5. Run `:canvas-api:test`, `HaybaleTestSuite`, and live integration tests when runtime code changed.
-6. Update [CHANGELOG.md](../CHANGELOG.md) for server changes.
+6. Update [CHANGELOG.md](../CHANGELOG.md) for server changes, and keep connected docs (`README.md`, `docs/`, and [HaybaleMC/docs](https://github.com/HaybaleMC/docs)) in sync.

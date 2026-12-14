@@ -155,6 +155,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-benchmarks.ps1 -ServerJar
 
 ## Docs
 
+- [Documentation Site](https://haybalemc.github.io/docs/) (`HaybaleMC/docs`)
 - [Pterodactyl Egg (`egg-haybale.json`)](docs/pterodactyl/egg-haybale.json)
 - [Development & Release Guide](docs/DEVELOPMENT_GUIDELINES.md)
 - [Changelog](CHANGELOG.md)
