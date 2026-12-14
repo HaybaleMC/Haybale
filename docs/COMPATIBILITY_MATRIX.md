@@ -47,7 +47,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-integration-tests.ps1
 | **FancyNpcs `2.12.1+383`** | Native Paper/Folia | `26.3-3` | **VERIFIED_COMPATIBLE** | Clean startup alongside FancyHolograms with `0` errors. |
 | **CoreProtect `25.0`** *(DuckDB)* | Native Paper/Folia | `26.3-3` | **VERIFIED_COMPATIBLE** | DuckDB initialized and enabled cleanly with `0` errors. |
 | **DiscordSRV `1.30.5`** | Unmarked Paper/Spigot (`folia-supported: false`) | `26.3-3` | **EXPERIMENTAL_WORKING** | Enabled cleanly under default config with `0` errors. |
-| **VoidGen** | World generator | `26.3-4` | **VERIFIED_COMPATIBLE (Generator)** | Default void generator initialized with `0` Haybale errors. Pair with a Folia world manager like [Worlds](https://modrinth.com/plugin/worlds), not Multiverse-Core. |
+| **VoidGen** | World generator | `26.3-4` | **VERIFIED_COMPATIBLE (Generator)** | Default void generator initialized with `0` Haybale errors. Pair with a Folia world manager like [Worlds](https://modrinth.com/plugin/worlds-1), not Multiverse-Core. |
 | **peyajAuth `1.8.2`** *(+ PacketEvents `2.15.0`)* | Native Folia/Paper (`folia-supported: true`) | `26.3-3` | **VERIFIED_COMPATIBLE** | SQLite + HikariCP, PlaceholderAPI expansion, and live logins all ran with `0` errors. |
 | **PlaceholderAPI `2.12.3`** | Native Folia | `alpha.5`, `26.3-3` | **VERIFIED_COMPATIBLE** | Enabled cleanly with `skinsrestorer`, `peyajauth`, `voicechat`, and `server` expansions (`0` errors). |
 | **PacketEvents `2.15.0`** *(standalone)* | Native Folia | `alpha.5`, `26.3-3` | **VERIFIED_COMPATIBLE** | Loaded `V_26_3`/`V_26_4` mappings on live joins with `0` errors. |
@@ -58,7 +58,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-integration-tests.ps1
 | **FancyHolograms `3.0.0-SNAPSHOT.95`** | Native Paper/Folia dev build | `alpha.5`, `26.3-3` | **VERIFIED_COMPATIBLE** | Tested `/hologram create`, `move_here`, `text_shadow`, `add_line`, `remove_line`, and restart persistence with `0` errors. |
 | **Essentials `2.22.0`** *(standard)* | Unmarked Paper/Spigot (`folia-supported: false`) | `alpha.5`, `26.3-2`, `26.3-3` | **EXPERIMENTAL_WORKING** | Works out of the box (`0` errors on `/gmc`, `/gms`, death/respawn, `/time day`, `/time night`, `/warp`, `/back`, `/fly`, `/flyspeed`, `/vanish`, `/invsee`, `/kit`, `/enderchest`, `/heal`, `/feed`, `/tps`). Still to test: cross-world/far-region `/warp`, `/home`, `/tpa`, `/weather`, and Vault economy. |
 | **FastAsyncWorldEdit `2.16.3+44adc13`** *(Paper build)* | Paper NMS (`v26_3`) | `alpha.2` | **KNOWN_INCOMPATIBLE (Paper Build)** | Fails on `//wand` with `NoSuchFieldError: MinecraftServer.currentTick`. Needs a Folia build of WorldEdit/FAWE. |
-| **Multiverse-Core `5.8.2`–`5.8.3`** | Single-threaded Paper/Spigot | `alpha.2`, `26.3-4` | **KNOWN_INCOMPATIBLE** | Crashes on `BlockSafety` cross-region `CraftBlock#getType()` (`TickThread`), fails player `/mv create` on off-global `createWorld()`, and calls unsupported sync `unloadWorld`. Add to `blocked-plugins` and use **[Worlds](https://modrinth.com/plugin/worlds)** instead. |
+| **Multiverse-Core `5.8.2`–`5.8.3`** | Single-threaded Paper/Spigot | `alpha.2`, `26.3-4` | **KNOWN_INCOMPATIBLE** | Crashes on `BlockSafety` cross-region `CraftBlock#getType()` (`TickThread`), fails player `/mv create` on off-global `createWorld()`, and calls unsupported sync `unloadWorld`. Add to `blocked-plugins` and use **[Worlds](https://modrinth.com/plugin/worlds-1)** instead. |
 
 ---
 
@@ -80,7 +80,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-integration-tests.ps1
 ### Worlds & Protection
 | Plugin | What to check |
 | :--- | :--- |
-| **Worlds** *(by TheNextLvl)* + **PerWorlds** | `/world create` (void/flat/nether), spawns, teleports, and per-world inventories. |
+| **[Worlds](https://modrinth.com/plugin/worlds-1)** *(by TheNextLvl)* | `/world create` (void/flat/nether), spawns, teleports, and custom dimensions. |
 | **WorldEdit** *(Folia build)* | `//wand`, `//pos1`, `//pos2`, `//set`, `//undo` inside a region and cross-region checks. |
 | **WorldGuard** | Region flags (block edits, PvP, mob spawns, entry/exit) across region borders. |
 | **GriefPrevention** *(Folia build)* | Claim creation, pistons, explosions, and trust checks across regions. |
