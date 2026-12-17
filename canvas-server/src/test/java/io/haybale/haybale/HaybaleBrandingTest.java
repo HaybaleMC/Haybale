@@ -133,6 +133,38 @@ class HaybaleBrandingTest {
             HaybaleVersionFetcher.buildVersionComponent(buildInfo, upToDate)
         );
         assertTrue(latestText.contains("Up to date"), latestText);
+
+        final ServerBuildInfoImpl prereleaseInfo = new ServerBuildInfoImpl(
+            ServerBuildInfo.BRAND_HAYBALE_ID,
+            "Haybale",
+            "26.4",
+            "26.4",
+            OptionalInt.empty(),
+            Instant.EPOCH,
+            Optional.of("v26.4-alpha.1"),
+            Optional.of("42cde3b"),
+            Optional.of("Haybale"),
+            Optional.of("https://github.com/HaybaleMC/Haybale"),
+            "[]"
+        );
+        final String prereleaseText = PlainTextComponentSerializer.plainText().serialize(
+            HaybaleVersionFetcher.buildVersionComponent(prereleaseInfo)
+        );
+        assertTrue(prereleaseText.contains("v26.4-alpha.1 [42cde3b]"), prereleaseText);
+        assertFalse(prereleaseText.contains("-DEV"), prereleaseText);
+    }
+
+    @Test
+    void testLinuxProcCpuInfoFallbackParser(@org.junit.jupiter.api.io.TempDir final java.nio.file.Path tempDir) throws Exception {
+        final java.nio.file.Path x86 = tempDir.resolve("cpuinfo-x86");
+        java.nio.file.Files.writeString(x86, "processor\t: 0\nmodel name\t: AMD EPYC 7763   64-Core Processor\n");
+        assertEquals("AMD EPYC 7763 64-Core Processor", HaybaleVersionFetcher.readLinuxProcCpuInfo(x86));
+
+        final java.nio.file.Path arm = tempDir.resolve("cpuinfo-arm");
+        java.nio.file.Files.writeString(arm, "Hardware\t: Raspberry Pi 5\n");
+        assertEquals("Raspberry Pi 5", HaybaleVersionFetcher.readLinuxProcCpuInfo(arm));
+
+        assertEquals(null, HaybaleVersionFetcher.readLinuxProcCpuInfo(tempDir.resolve("missing")));
     }
 
     @Test

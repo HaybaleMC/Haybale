@@ -51,9 +51,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-integration-tests.ps1
 | **peyajAuth `1.8.2`** *(+ PacketEvents `2.15.0`)* | Native Folia/Paper (`folia-supported: true`) | `26.3-3` | **VERIFIED_COMPATIBLE** | SQLite + HikariCP, PlaceholderAPI expansion, and live logins all ran with `0` errors. |
 | **PlaceholderAPI `2.12.3`** | Native Folia | `alpha.5`, `26.3-3` | **VERIFIED_COMPATIBLE** | Enabled cleanly with `skinsrestorer`, `peyajauth`, `voicechat`, and `server` expansions (`0` errors). |
 | **PacketEvents `2.15.0`** *(standalone)* | Native Folia | `alpha.5`, `26.3-3` | **VERIFIED_COMPATIBLE** | Loaded `V_26_3`/`V_26_4` mappings on live joins with `0` errors. |
-| **ViaVersion `5.13.0`** | Native Folia | `alpha.5`, `26.3-3` | **VERIFIED_COMPATIBLE** | Detected MC `26.3 (777)` cleanly (`0` errors). |
-| **ViaBackwards `5.13.0`** | Native Folia | `alpha.5`, `26.3-3` | **VERIFIED_COMPATIBLE** | Clean startup with ViaVersion (`0` errors). |
-| **Geyser-Spigot `2.12.2-b1333`** | Native Folia | `alpha.5`, `26.3-3` | **ENABLED_CLEAN (Bedrock Test Pending)** | Started NetherNet on `udp/19132` (`1.877s`, `0` errors). |
+| **ViaVersion `5.13.0`–`5.13.2`** | Native Folia | `alpha.5`, `26.3-6` | **VERIFIED_COMPATIBLE** | Detected MC `26.3 (777)` cleanly (`0` errors). |
+| **ViaBackwards `5.13.0`–`5.13.2`** | Native Folia | `alpha.5`, `26.3-6` | **VERIFIED_COMPATIBLE** | Clean startup with ViaVersion (`0` errors). |
+| **Geyser-Spigot `2.12.2-b1342`** | Native Folia | `alpha.5`, `26.3-6` | **ENABLED_CLEAN (Bedrock Test Pending)** | Started NetherNet on `udp/19132` with Floodgate (`0` errors). |
+| **Floodgate `2.2.5-SNAPSHOT` *(b143)*** | Native Folia | `26.3-6` | **ENABLED_CLEAN (Bedrock Test Pending)** | Booted cleanly with Geyser and registered SkinsRestorer listener (`0` errors). |
+| **AdvancedServerList `6.0.0-b3`** | Native Paper/Folia | `26.3-6` | **VERIFIED_COMPATIBLE** | Enabled cleanly and detected Haybale (`peyaj:haybale`, `0` errors). |
+| **PlugManX `3.2.1`** | Native Paper/Folia | `26.3-6` | **VERIFIED_COMPATIBLE** | Recognized Haybale and hot-reloaded plugins live (`0` Haybale errors). |
+| **Multiverse-Inventories `5.3.7`** | Unmarked Paper/Spigot (`folia-supported: false`) | `26.3-6` | **EXPERIMENTAL_WORKING** | Enabled cleanly under `ALLOW_UNMARKED` (`0` errors). |
 | **Simple Voice Chat `2.6.27`** | Native Folia | `alpha.5`, `26.3-3` | **VERIFIED_COMPATIBLE** | Hooked PlaceholderAPI + ViaVersion, started on `0.0.0.0:24454`, completed live handshakes with `0` errors. |
 | **FancyHolograms `3.0.0-SNAPSHOT.95`** | Native Paper/Folia dev build | `alpha.5`, `26.3-3` | **VERIFIED_COMPATIBLE** | Tested `/hologram create`, `move_here`, `text_shadow`, `add_line`, `remove_line`, and restart persistence with `0` errors. |
 | **Essentials `2.22.0`** *(standard)* | Unmarked Paper/Spigot (`folia-supported: false`) | `alpha.5`, `26.3-2`, `26.3-3` | **EXPERIMENTAL_WORKING** | Works out of the box (`0` errors on `/gmc`, `/gms`, death/respawn, `/time day`, `/time night`, `/warp`, `/back`, `/fly`, `/flyspeed`, `/vanish`, `/invsee`, `/kit`, `/enderchest`, `/heal`, `/feed`, `/tps`). Still to test: cross-world/far-region `/warp`, `/home`, `/tpa`, `/weather`, and Vault economy. |
