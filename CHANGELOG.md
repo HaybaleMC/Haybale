@@ -10,6 +10,15 @@ Release tags follow Paper's format: `v<mcVersion>-<build>` (for example, `v26.3-
 
 ---
 
+## [26.4-alpha.1] - 2026-12-17
+
+### Changed
+- **Minecraft 26.4 Port:** Rebased onto upstream `CraftCanvasMC/Canvas` `dev/26.4` (`b8fb1e95`, Paper `b7147929`) and refreshed Haybale's compatibility patches for Minecraft `26.4`.
+- **OSHI 26.4 Compatibility:** Updated `HaybaleVersionFetcher` processor detection to use `oshi.spi.SystemInfoFactory.create()`.
+- **Upstream Attribution in `/ver`:** Simplified foundation label to `Canvas (GPL-3.0)`.
+
+---
+
 ## [26.3-6] - 2026-12-14
 
 ### Added

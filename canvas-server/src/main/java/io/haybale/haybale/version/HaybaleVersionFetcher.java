@@ -23,7 +23,7 @@ import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
-import oshi.SystemInfo;
+import oshi.spi.SystemInfoFactory;
 
 import static net.kyori.adventure.text.Component.text;
 
@@ -42,7 +42,7 @@ public final class HaybaleVersionFetcher implements VersionFetcher {
     private static final TextColor BADGE_DEV = TextColor.color(0xF59E0B);
     private static final TextColor BADGE_BUILD = TextColor.color(0x22C55E);
 
-    public static final String UPSTREAM_FOUNDATION = "Canvas / Folia (GPL-3.0)";
+    public static final String UPSTREAM_FOUNDATION = "Canvas (GPL-3.0)";
     private static final String RELEASES_API_URL = "https://api.github.com/repos/HaybaleMC/Haybale/releases?per_page=20";
     private static final String RELEASES_PAGE_BASE = "https://github.com/HaybaleMC/Haybale/releases/tag/";
     private static final long UPDATE_CACHE_TTL_MS = 12L * 60L * 1000L;
@@ -329,7 +329,7 @@ public final class HaybaleVersionFetcher implements VersionFetcher {
 
         private static @Nullable String detectProcessorName() {
             try {
-                final String raw = new SystemInfo().getHardware().getProcessor().getProcessorIdentifier().getName();
+                final String raw = SystemInfoFactory.create().getHardware().getProcessor().getProcessorIdentifier().getName();
                 if (raw == null) {
                     return null;
                 }
