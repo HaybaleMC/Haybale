@@ -10,6 +10,15 @@ Release tags follow Paper's format: `v<mcVersion>-<build>` (for example, `v26.3-
 
 ---
 
+## [26.3-7] - 2026-12-17
+
+### Changed
+- **Upstream Attribution in `/ver`:** Simplified foundation label to `Canvas (GPL-3.0)`.
+- **Clean Branch & Tag Labels in `/ver`:** Tagged release builds now report their actual branch/tag (e.g. `main#7`) instead of detached `HEAD#7`.
+- **Linux `/proc/cpuinfo` Fallback:** Added a startup fallback for host CPU model detection inside minimal Linux/Docker containers when OSHI returns empty.
+
+---
+
 ## [26.3-6] - 2026-12-14
 
 ### Added

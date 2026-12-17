@@ -1,12 +1,24 @@
 param(
-    [string]$PaperclipJar = "canvas-server/build/libs/haybale-26.3-dev.jar",
-    [string]$CompatPluginJar = "haybale-compat-test-plugin/build/libs/haybale-compat-test-plugin-26.3.local-SNAPSHOT.jar",
-    [string]$LegacyPluginJar = "haybale-legacy-test-plugin/build/libs/haybale-legacy-test-plugin-26.3.local-SNAPSHOT.jar",
+    [string]$PaperclipJar = "",
+    [string]$CompatPluginJar = "",
+    [string]$LegacyPluginJar = "",
     [int]$TimeoutSeconds = 180
 )
 
 $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path ".").Path
+
+$mcVersion = (Select-String -Path (Join-Path $repoRoot "gradle.properties") -Pattern '^\s*mcVersion\s*=\s*(.+)$').Matches[0].Groups[1].Value.Trim()
+if ([string]::IsNullOrWhiteSpace($PaperclipJar)) {
+    $PaperclipJar = (Get-ChildItem (Join-Path $repoRoot "canvas-server\build\libs\haybale-$mcVersion-*.jar") | Where-Object { $_.Name -notlike "*bundler*" } | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
+}
+if ([string]::IsNullOrWhiteSpace($CompatPluginJar)) {
+    $CompatPluginJar = (Get-ChildItem (Join-Path $repoRoot "haybale-compat-test-plugin\build\libs\haybale-compat-test-plugin-$mcVersion*.jar") | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
+}
+if ([string]::IsNullOrWhiteSpace($LegacyPluginJar)) {
+    $LegacyPluginJar = (Get-ChildItem (Join-Path $repoRoot "haybale-legacy-test-plugin\build\libs\haybale-legacy-test-plugin-$mcVersion*.jar") | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
+}
+
 $paperclipPath = (Resolve-Path $PaperclipJar).Path
 $compatPath = (Resolve-Path $CompatPluginJar).Path
 $legacyPath = (Resolve-Path $LegacyPluginJar).Path

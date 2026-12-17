@@ -7,11 +7,14 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import io.papermc.paper.ServerBuildInfo;
 import io.papermc.paper.ServerBuildInfoImpl;
+import java.io.BufferedReader;
 import java.lang.management.ManagementFactory;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.OptionalInt;
@@ -42,7 +45,7 @@ public final class HaybaleVersionFetcher implements VersionFetcher {
     private static final TextColor BADGE_DEV = TextColor.color(0xF59E0B);
     private static final TextColor BADGE_BUILD = TextColor.color(0x22C55E);
 
-    public static final String UPSTREAM_FOUNDATION = "Canvas / Folia (GPL-3.0)";
+    public static final String UPSTREAM_FOUNDATION = "Canvas (GPL-3.0)";
     private static final String RELEASES_API_URL = "https://api.github.com/repos/HaybaleMC/Haybale/releases?per_page=20";
     private static final String RELEASES_PAGE_BASE = "https://github.com/HaybaleMC/Haybale/releases/tag/";
     private static final long UPDATE_CACHE_TTL_MS = 12L * 60L * 1000L;
@@ -125,11 +128,12 @@ public final class HaybaleVersionFetcher implements VersionFetcher {
         builder.append(text("] ", MUTED, TextDecoration.BOLD));
         builder.append(text("MC " + buildInfo.minecraftVersionName(), HEADER));
         builder.append(text(" | ", MUTED, TextDecoration.BOLD));
-        builder.append(text(buildInfo.gitBranch().orElse("unknown-branch"), SECONDARY));
+        final String branch = buildInfo.gitBranch().orElse("unknown-branch");
+        builder.append(text(branch, SECONDARY));
 
         if (buildInfo.buildNumber().isPresent()) {
             builder.append(text("#" + buildInfo.buildNumber().getAsInt(), BADGE_BUILD, TextDecoration.BOLD));
-        } else {
+        } else if (!branch.startsWith("v")) {
             builder.append(text("-DEV", BADGE_DEV, TextDecoration.BOLD));
         }
 
@@ -324,20 +328,54 @@ public final class HaybaleVersionFetcher implements VersionFetcher {
         }
     }
 
+    public static @Nullable String readLinuxProcCpuInfo(final Path procCpuInfo) {
+        if (!Files.isReadable(procCpuInfo)) {
+            return null;
+        }
+        try (final BufferedReader reader = Files.newBufferedReader(procCpuInfo)) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                final int colon = line.indexOf(':');
+                if (colon <= 0) {
+                    continue;
+                }
+                final String key = line.substring(0, colon).trim();
+                if (key.equals("model name") || key.equals("Model") || key.equals("Hardware")) {
+                    final String normalized = normalizeProcessorName(line.substring(colon + 1));
+                    if (normalized != null) {
+                        return normalized;
+                    }
+                }
+            }
+        } catch (final Throwable ignored) {
+            return null;
+        }
+        return null;
+    }
+
+    private static @Nullable String normalizeProcessorName(final @Nullable String raw) {
+        if (raw == null) {
+            return null;
+        }
+        final String normalized = raw.trim().replaceAll("\\s+", " ");
+        return normalized.isEmpty() ? null : normalized;
+    }
+
     private static final class ProcessorNameHolder {
         static final @Nullable String NAME = detectProcessorName();
 
         private static @Nullable String detectProcessorName() {
             try {
-                final String raw = new SystemInfo().getHardware().getProcessor().getProcessorIdentifier().getName();
-                if (raw == null) {
-                    return null;
+                final String normalized = normalizeProcessorName(
+                    new SystemInfo().getHardware().getProcessor().getProcessorIdentifier().getName()
+                );
+                if (normalized != null) {
+                    return normalized;
                 }
-                final String normalized = raw.trim().replaceAll("\\s+", " ");
-                return normalized.isEmpty() ? null : normalized;
             } catch (final Throwable ignored) {
-                return null;
+                // Fall back to /proc/cpuinfo inside minimal Linux containers
             }
+            return readLinuxProcCpuInfo(Path.of("/proc/cpuinfo"));
         }
     }
 }
