@@ -6,14 +6,16 @@ COMPAT_PLUGIN_JAR="${2:-}"
 LEGACY_PLUGIN_JAR="${3:-}"
 TIMEOUT_SECONDS="${4:-180}"
 
+MC_VERSION="$(grep -E '^[[:space:]]*mcVersion[[:space:]]*=' gradle.properties | head -n 1 | cut -d= -f2 | tr -d '[:space:]')"
+
 if [ -z "$PAPERCLIP_JAR" ]; then
-  PAPERCLIP_JAR="$(ls canvas-server/build/libs/haybale-*.jar 2>/dev/null | grep -v bundler | head -n 1 || true)"
+  PAPERCLIP_JAR="$(ls -t canvas-server/build/libs/haybale-${MC_VERSION}-*.jar 2>/dev/null | grep -v bundler | head -n 1 || true)"
 fi
 if [ -z "$COMPAT_PLUGIN_JAR" ]; then
-  COMPAT_PLUGIN_JAR="$(ls haybale-compat-test-plugin/build/libs/haybale-compat-test-plugin-*.jar 2>/dev/null | head -n 1 || true)"
+  COMPAT_PLUGIN_JAR="$(ls -t haybale-compat-test-plugin/build/libs/haybale-compat-test-plugin-${MC_VERSION}*.jar 2>/dev/null | head -n 1 || true)"
 fi
 if [ -z "$LEGACY_PLUGIN_JAR" ]; then
-  LEGACY_PLUGIN_JAR="$(ls haybale-legacy-test-plugin/build/libs/haybale-legacy-test-plugin-*.jar 2>/dev/null | head -n 1 || true)"
+  LEGACY_PLUGIN_JAR="$(ls -t haybale-legacy-test-plugin/build/libs/haybale-legacy-test-plugin-${MC_VERSION}*.jar 2>/dev/null | head -n 1 || true)"
 fi
 
 if [ ! -f "$PAPERCLIP_JAR" ]; then
