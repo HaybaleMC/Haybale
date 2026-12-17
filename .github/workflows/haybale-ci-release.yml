@@ -68,16 +68,38 @@ jobs:
             BUILD_NUM="${VERSION##*-}"
             if [[ "$BUILD_NUM" =~ ^[0-9]+$ ]]; then
               echo "BUILD_NUMBER=${BUILD_NUM}" >> "$GITHUB_ENV"
+              BRANCH_NAME="$(git branch -r --contains HEAD 2>/dev/null | sed 's|.*origin/||' | grep -v '^HEAD' | head -n 1 || true)"
+              echo "HAYBALE_GIT_BRANCH=${BRANCH_NAME:-main}" >> "$GITHUB_ENV"
+            else
+              echo "HAYBALE_GIT_BRANCH=${TAG}" >> "$GITHUB_ENV"
             fi
             echo "is_release=true" >> "$GITHUB_OUTPUT"
+            echo "is_rolling_dev=false" >> "$GITHUB_OUTPUT"
+            echo "release_tag=${TAG}" >> "$GITHUB_OUTPUT"
             echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-            if [[ "$TAG" == *-alpha* || "$TAG" == *-beta* || "$TAG" == *-rc* ]]; then
+            if [[ "$TAG" == *-alpha* || "$TAG" == *-beta* || "$TAG" == *-rc* || "$TAG" == *-dev* ]]; then
               echo "prerelease=true" >> "$GITHUB_OUTPUT"
+              echo "make_latest=false" >> "$GITHUB_OUTPUT"
             else
               echo "prerelease=false" >> "$GITHUB_OUTPUT"
+              echo "make_latest=true" >> "$GITHUB_OUTPUT"
             fi
+          elif [[ "${GITHUB_EVENT_NAME}" == "push" && "${GITHUB_REF}" == refs/heads/dev/* ]]; then
+            MC_VERSION="$(grep -E '^[[:space:]]*mcVersion[[:space:]]*=' gradle.properties | head -n 1 | cut -d= -f2 | tr -d '[:space:]')"
+            TAG="v${MC_VERSION}-dev"
+            VERSION="${MC_VERSION}-dev"
+            SHORT_SHA="${GITHUB_SHA::7}"
+            echo "HAYBALE_GIT_BRANCH=${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
+            echo "is_release=true" >> "$GITHUB_OUTPUT"
+            echo "is_rolling_dev=true" >> "$GITHUB_OUTPUT"
+            echo "release_tag=${TAG}" >> "$GITHUB_OUTPUT"
+            echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+            echo "make_latest=false" >> "$GITHUB_OUTPUT"
+            echo "body=Rolling development build from \`${GITHUB_REF_NAME}\` (\`${SHORT_SHA}\`). Experimental — back up worlds before testing." >> "$GITHUB_OUTPUT"
           else
             echo "is_release=false" >> "$GITHUB_OUTPUT"
+            echo "is_rolling_dev=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Set up Java 25
@@ -145,13 +167,23 @@ jobs:
           cp "$SRC" "$OUT"
           (cd release && sha256sum "haybale-${VERSION}.jar" > "haybale-${VERSION}.jar.sha256")
 
+      - name: Update rolling dev tag
+        if: steps.meta.outputs.is_rolling_dev == 'true'
+        run: |
+          TAG="${{ steps.meta.outputs.release_tag }}"
+          git tag -f "${TAG}" "${GITHUB_SHA}"
+          git push --force origin "refs/tags/${TAG}"
+
       - name: Publish GitHub Release
         if: steps.meta.outputs.is_release == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          name: "Haybale ${{ github.ref_name }}"
+          tag_name: ${{ steps.meta.outputs.release_tag }}
+          name: "Haybale ${{ steps.meta.outputs.release_tag }}"
+          body: ${{ steps.meta.outputs.body }}
           prerelease: ${{ steps.meta.outputs.prerelease }}
-          generate_release_notes: true
+          make_latest: ${{ steps.meta.outputs.make_latest }}
+          generate_release_notes: ${{ steps.meta.outputs.is_rolling_dev != 'true' }}
           files: |
             release/haybale-*.jar
             release/haybale-*.jar.sha256
@@ -162,8 +194,8 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
           if [ -z "$DISCORD_WEBHOOK_URL" ]; then exit 0; fi
-          TAG="${GITHUB_REF_NAME}"
-          VERSION="${TAG#v}"
+          TAG="${{ steps.meta.outputs.release_tag }}"
+          VERSION="${{ steps.meta.outputs.version }}"
           RELEASE_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
           SHORT_SHA="${GITHUB_SHA::7}"
           PAYLOAD="$(jq -n \
