@@ -11,6 +11,11 @@ on:
         required: false
         default: "main"
         type: string
+      target_branch:
+        description: "Target Haybale branch to open the sync PR against"
+        required: false
+        default: "main"
+        type: string
 
 permissions:
   contents: write
@@ -30,7 +35,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: main
+          ref: ${{ inputs.target_branch || 'main' }}
 
       - name: Configure Git and fetch upstream Canvas
         id: fetch
@@ -164,6 +169,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           UPSTREAM_BRANCH: ${{ inputs.upstream_branch || 'main' }}
+          TARGET_BRANCH: ${{ inputs.target_branch || 'main' }}
           BRANCH_NAME: ${{ steps.fetch.outputs.branch_name }}
           SHORT_SHA: ${{ steps.fetch.outputs.short_sha }}
           BEHIND_COUNT: ${{ steps.fetch.outputs.behind_count }}
@@ -177,7 +183,7 @@ jobs:
           fi
           echo "push_failed=false" >> "$GITHUB_OUTPUT"
 
-          COMMITS="$(git log --oneline "origin/main..upstream/${UPSTREAM_BRANCH}" | head -n 30)"
+          COMMITS="$(git log --oneline "origin/${TARGET_BRANCH}..upstream/${UPSTREAM_BRANCH}" | head -n 30)"
           DRAFT_FLAG=""
           STATUS_LINE="Weaver patches applied cleanly and unit tests passed."
           if [ "$PATCHES_OK" != "true" ] || [ "$TESTS_OK" != "true" ]; then
@@ -208,7 +214,7 @@ jobs:
             gh pr edit "$EXISTING_PR" --body "$BODY"
           else
             gh pr create \
-              --base main \
+              --base "${TARGET_BRANCH}" \
               --head "${BRANCH_NAME}" \
               --title "chore(upstream): sync Canvas ${SHORT_SHA}" \
               --body "$BODY" \
