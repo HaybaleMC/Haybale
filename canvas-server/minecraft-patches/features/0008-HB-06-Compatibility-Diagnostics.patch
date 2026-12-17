@@ -11,7 +11,7 @@ Tests: io.haybale.haybale.compat.HaybaleDiagnosticsTest
 Upstream-Ownership: Haybale-owned (isolated feature patch on top of Canvas)
 
 diff --git a/io/papermc/paper/threadedregions/RegionizedServer.java b/io/papermc/paper/threadedregions/RegionizedServer.java
-index f8ab6d56859d5605f6e15a8d12d737cce8fc2cae..404126b63e00555198475d2be1938c7d67a1f025 100644
+index a9490bd371d47355ad710fd29918186dcde9d471..463d42e4ae2097a68d2daa3ac9544d178335f8ed 100644
 --- a/io/papermc/paper/threadedregions/RegionizedServer.java
 +++ b/io/papermc/paper/threadedregions/RegionizedServer.java
 @@ -168,6 +168,7 @@ public final class RegionizedServer {

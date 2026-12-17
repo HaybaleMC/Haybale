@@ -33,10 +33,10 @@ index 4f05d1e851186f758f061868c61a6388fab5b540..f9c2b8706469df039f6d609f4eff7c0f
          if (true) {
              io.haybale.haybale.compat.HaybaleFailureAttribution.recordUnsupportedApi("CraftEntity#teleport", "Must use teleportAsync while in region threading"); // Haybale - HB-06 - failure diagnostics
 diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
-index f53e6a4d3e2f764bb95bb69ccead215c66f1d8d9..c6866e6983e052de7ad0915551971eeab976ae36 100644
+index aa0f59352339e50d873a259126949dfb642de5c4..42290b67d938bd5f3b5f09df6559896208cc29de 100644
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
-@@ -1343,6 +1343,17 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
+@@ -1345,6 +1345,17 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
  
      @Override
      protected boolean teleport0(Location location, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause cause, io.papermc.paper.entity.TeleportFlag... flags) {

@@ -11,10 +11,10 @@ Tests: io.haybale.haybale.compat.HaybaleApiCompatibilityTest
 Upstream-Ownership: Haybale-owned (isolated feature patch on top of Canvas)
 
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServer.java b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-index 7d42058c51787cb8a18344b9da0dc9f9901be4fb..1c91265a44a93a1ecc235ca3e78505997fd37345 100644
+index 02a50e7d3ad415fd9bfd37f4bc624c6067cab9b1..1f64e184f0a78951987117133c8d9301aabcaf55 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-@@ -912,18 +912,9 @@ public final class CraftServer implements Server {
+@@ -860,18 +860,9 @@ public final class CraftServer implements Server {
          Preconditions.checkArgument(rawSender != null, "sender cannot be null");
          Preconditions.checkArgument(commandLine != null, "commandLine cannot be null");
          org.spigotmc.AsyncCatcher.catchOp("Command Dispatched Async: " + commandLine); // Spigot // Paper - Include command in error message
@@ -36,7 +36,7 @@ index 7d42058c51787cb8a18344b9da0dc9f9901be4fb..1c91265a44a93a1ecc235ca3e7850599
          CommandSourceStack sourceStack = VanillaCommandWrapper.getListener(rawSender);
  
          String command = StringUtils.normalizeSpace(commandLine.trim());
-@@ -953,6 +944,33 @@ public final class CraftServer implements Server {
+@@ -901,6 +892,33 @@ public final class CraftServer implements Server {
          }
      }
  
@@ -70,7 +70,7 @@ index 7d42058c51787cb8a18344b9da0dc9f9901be4fb..1c91265a44a93a1ecc235ca3e7850599
      @Override
      public void reload() {
          // Canvas start - region threading
-@@ -2861,6 +2879,31 @@ public final class CraftServer implements Server {
+@@ -2774,6 +2792,31 @@ public final class CraftServer implements Server {
  
      @Override
      public long[] getTickTimes() {
@@ -102,23 +102,7 @@ index 7d42058c51787cb8a18344b9da0dc9f9901be4fb..1c91265a44a93a1ecc235ca3e7850599
          final TickData.MSPTData reportData = this.getServer().getMSPTData5s();
          return reportData == null ? new long[0] : reportData.rawData().clone();
      }
-@@ -2877,6 +2920,15 @@ public final class CraftServer implements Server {
-             }
-         }
-         if (!(task instanceof io.papermc.paper.threadedregions.TickRegionScheduler.RegionScheduleHandle tickHandle)) {
-+            // Haybale start - HB-05 - safe synchronized global tick fallback for off-region MSPT queries when compatibility is enabled
-+            if (io.haybale.haybale.compat.HaybaleCompatibilityManager.getConfig().enabled()) {
-+                final io.papermc.paper.threadedregions.TickRegionScheduler.RegionScheduleHandle globalHandle =
-+                    io.papermc.paper.threadedregions.RegionizedServer.getGlobalTickData();
-+                if (globalHandle != null) {
-+                    return globalHandle.getTickReport5s(System.nanoTime()).timePerTickData().segmentAll().average() / 1.0E6;
-+                }
-+            }
-+            // Haybale end - HB-05
-             throw new UnsupportedOperationException("Not on any region");
-         }
- 
-@@ -2956,6 +3008,20 @@ public final class CraftServer implements Server {
+@@ -2790,6 +2833,20 @@ public final class CraftServer implements Server {
              }
          }
          if (!(task instanceof io.papermc.paper.threadedregions.TickRegionScheduler.RegionScheduleHandle tickHandle)) {
@@ -133,6 +117,22 @@ index 7d42058c51787cb8a18344b9da0dc9f9901be4fb..1c91265a44a93a1ecc235ca3e7850599
 +                        globalHandle.getTickReport5m(currTime).tpsData().segmentAll().average(),
 +                        globalHandle.getTickReport15m(currTime).tpsData().segmentAll().average(),
 +                    };
++                }
++            }
++            // Haybale end - HB-05
+             throw new UnsupportedOperationException("Not on any region");
+         }
+ 
+@@ -2848,6 +2905,15 @@ public final class CraftServer implements Server {
+             }
+         }
+         if (!(task instanceof io.papermc.paper.threadedregions.TickRegionScheduler.RegionScheduleHandle tickHandle)) {
++            // Haybale start - HB-05 - safe synchronized global tick fallback for off-region MSPT queries when compatibility is enabled
++            if (io.haybale.haybale.compat.HaybaleCompatibilityManager.getConfig().enabled()) {
++                final io.papermc.paper.threadedregions.TickRegionScheduler.RegionScheduleHandle globalHandle =
++                    io.papermc.paper.threadedregions.RegionizedServer.getGlobalTickData();
++                if (globalHandle != null) {
++                    return globalHandle.getTickReport5s(System.nanoTime()).timePerTickData().segmentAll().average() / 1.0E6;
 +                }
 +            }
 +            // Haybale end - HB-05

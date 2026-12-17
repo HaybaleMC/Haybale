@@ -12,10 +12,10 @@ Tests: io.haybale.haybale.compat.HaybaleApiCompatibilityTest
 Upstream-Ownership: Haybale-owned (isolated feature patch on top of Canvas)
 
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-index b9ec5aaaf6fe6977e1c513fc6450529410832593..933d39072ef7e95c2bd03f026c9386f9fefafd0a 100644
+index 0ab0acab2d95a34fb704e35b4a51271f43360b49..075675943c6b77760756f547f8fb0851f2dacc3e 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-@@ -1386,6 +1386,12 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -1369,6 +1369,12 @@ public class CraftWorld extends CraftRegionAccessor implements World {
  
      @Override
      public void setPVP(boolean pvp) {
@@ -28,7 +28,7 @@ index b9ec5aaaf6fe6977e1c513fc6450529410832593..933d39072ef7e95c2bd03f026c9386f9
          this.setGameRule(GameRules.PVP, pvp);
      }
  
-@@ -1618,12 +1624,27 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -1601,12 +1607,27 @@ public class CraftWorld extends CraftRegionAccessor implements World {
  
      @Override
      public void setHardcore(boolean hardcore) {
@@ -56,7 +56,7 @@ index b9ec5aaaf6fe6977e1c513fc6450529410832593..933d39072ef7e95c2bd03f026c9386f9
          io.papermc.paper.threadedregions.RegionizedServer.ensureGlobalTickThread("Cannot modify server settings off of the global region"); // Folia - region threading
          Preconditions.checkArgument(spawnCategory != null, "SpawnCategory cannot be null");
          Preconditions.checkArgument(CraftSpawnCategory.isValidForLimits(spawnCategory), "SpawnCategory.%s are not supported", spawnCategory);
-@@ -1681,6 +1702,15 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -1667,6 +1688,15 @@ public class CraftWorld extends CraftRegionAccessor implements World {
  
      @Override
      public void setSpawnLimit(SpawnCategory spawnCategory, int limit) {

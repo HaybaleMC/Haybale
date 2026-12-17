@@ -11,10 +11,10 @@ Tests: io.haybale.haybale.compat.HaybaleApiCompatibilityTest
 Upstream-Ownership: Haybale-owned (isolated feature patch on top of Canvas)
 
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-index 370f9311995c72377018f847bd0e13e1f263c2d7..b9ec5aaaf6fe6977e1c513fc6450529410832593 100644
+index ba775b0acc99e400e80f3100f3332bc5d7464781..0ab0acab2d95a34fb704e35b4a51271f43360b49 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-@@ -820,6 +820,15 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -803,6 +803,15 @@ public class CraftWorld extends CraftRegionAccessor implements World {
  
      @Override
      public void setTime(long time) {
@@ -30,7 +30,7 @@ index 370f9311995c72377018f847bd0e13e1f263c2d7..b9ec5aaaf6fe6977e1c513fc64505294
          io.papermc.paper.threadedregions.RegionizedServer.ensureGlobalTickThread("Cannot modify time off of the global region"); // Folia - region threading
          long margin = (time - this.getFullTime()) % SharedConstants.TICKS_PER_GAME_DAY;
          if (margin < 0) margin += SharedConstants.TICKS_PER_GAME_DAY;
-@@ -833,6 +842,16 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -816,6 +825,16 @@ public class CraftWorld extends CraftRegionAccessor implements World {
  
      @Override
      public void setFullTime(long time) {
@@ -47,7 +47,7 @@ index 370f9311995c72377018f847bd0e13e1f263c2d7..b9ec5aaaf6fe6977e1c513fc64505294
          io.papermc.paper.threadedregions.RegionizedServer.ensureGlobalTickThread("Cannot modify time off of the global region"); // Folia - region threading
          final Holder<net.minecraft.world.clock.WorldClock> clock = this.world.dimensionType().defaultClock()
              .orElseThrow(() -> new IllegalArgumentException("Cannot set time in world without world clock"));
-@@ -852,6 +871,15 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -835,6 +854,15 @@ public class CraftWorld extends CraftRegionAccessor implements World {
  
      @Override
      public void setFullTime(final WorldClock clock, final long time) {
@@ -63,7 +63,7 @@ index 370f9311995c72377018f847bd0e13e1f263c2d7..b9ec5aaaf6fe6977e1c513fc64505294
          io.papermc.paper.threadedregions.RegionizedServer.ensureGlobalTickThread("Cannot modify time off of the global region"); // Canvas - region threading
          Preconditions.checkArgument(clock != null, "clock cannot be null");
          this.setFullTime(PaperWorldClock.bukkitToMinecraftHolder(clock), time);
-@@ -1259,6 +1287,12 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -1242,6 +1270,12 @@ public class CraftWorld extends CraftRegionAccessor implements World {
  
      @Override
      public void setStorm(boolean hasStorm) {
@@ -76,7 +76,7 @@ index 370f9311995c72377018f847bd0e13e1f263c2d7..b9ec5aaaf6fe6977e1c513fc64505294
          io.papermc.paper.threadedregions.RegionizedServer.ensureGlobalTickThread("Cannot modify weather off of the global region"); // Folia - region threading
          this.world.getWeatherData().setRaining(hasStorm, WeatherChangeEvent.Cause.PLUGIN);
          this.setWeatherDuration(0); // Reset weather duration (legacy behaviour)
-@@ -1272,6 +1306,12 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -1255,6 +1289,12 @@ public class CraftWorld extends CraftRegionAccessor implements World {
  
      @Override
      public void setWeatherDuration(int duration) {
@@ -89,7 +89,7 @@ index 370f9311995c72377018f847bd0e13e1f263c2d7..b9ec5aaaf6fe6977e1c513fc64505294
          io.papermc.paper.threadedregions.RegionizedServer.ensureGlobalTickThread("Cannot modify weather off of the global region"); // Folia - region threading
          this.world.getWeatherData().setRainTime(duration);
      }
-@@ -1283,6 +1323,12 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -1266,6 +1306,12 @@ public class CraftWorld extends CraftRegionAccessor implements World {
  
      @Override
      public void setThundering(boolean thundering) {
@@ -102,7 +102,7 @@ index 370f9311995c72377018f847bd0e13e1f263c2d7..b9ec5aaaf6fe6977e1c513fc64505294
          io.papermc.paper.threadedregions.RegionizedServer.ensureGlobalTickThread("Cannot modify weather off of the global region"); // Folia - region threading
          this.world.getWeatherData().setThundering(thundering, ThunderChangeEvent.Cause.PLUGIN);
          this.setThunderDuration(0); // Reset weather duration (legacy behaviour)
-@@ -1296,6 +1342,12 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -1279,6 +1325,12 @@ public class CraftWorld extends CraftRegionAccessor implements World {
  
      @Override
      public void setThunderDuration(int duration) {
@@ -115,7 +115,7 @@ index 370f9311995c72377018f847bd0e13e1f263c2d7..b9ec5aaaf6fe6977e1c513fc64505294
          io.papermc.paper.threadedregions.RegionizedServer.ensureGlobalTickThread("Cannot modify weather off of the global region"); // Folia - region threading
          this.world.getWeatherData().setThunderTime(duration);
      }
-@@ -1307,6 +1359,12 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -1290,6 +1342,12 @@ public class CraftWorld extends CraftRegionAccessor implements World {
  
      @Override
      public void setClearWeatherDuration(int duration) {
