@@ -34,7 +34,7 @@
     "variables": [
         {
             "name": "Haybale Version",
-            "description": "Use 'latest' for the newest stable release, 'dev' for the newest development build, a Minecraft version (e.g. '26.3' or '26.4'), or an exact release tag (e.g. 'v26.3-6').",
+            "description": "Use 'latest' for the newest stable release, 'dev' for the newest development build, a Minecraft version (e.g. '26.3' or '26.4.1'), or an exact release tag (e.g. 'v26.3-7').",
             "env_variable": "HAYBALE_VERSION",
             "default_value": "latest",
             "user_viewable": true,
