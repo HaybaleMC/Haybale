@@ -8,6 +8,8 @@ Release tags follow Paper's format: `v<mcVersion>-<build>` (for example, `v26.3-
 
 ## [Unreleased]
 
+- **Minecraft 26.4.1 Update (`dev/26.4`):** Synced upstream `CraftCanvasMC/Canvas` `dc241583` (`mcVersion = 26.4.1`, Paper `2e86cf03`) and refreshed `0006` / `0008` feature patches.
+
 ---
 
 ## [26.4-alpha.1] - 2026-12-17
