@@ -2,8 +2,8 @@ name: Upstream Canvas Sync
 
 on:
   schedule:
-    # Weekly check every Monday at 06:00 UTC
-    - cron: "0 6 * * 1"
+    # Check upstream Canvas every 6 hours (exits in ~5s when up to date)
+    - cron: "0 */6 * * *"
   workflow_dispatch:
     inputs:
       upstream_branch:
@@ -23,24 +23,48 @@ permissions:
   issues: write
 
 concurrency:
-  group: haybale-upstream-sync
+  group: haybale-upstream-sync-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
-  sync:
-    name: Sync Upstream Canvas
+  prepare:
+    name: Select sync targets
     runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+    steps:
+      - id: set-matrix
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          IN_UPSTREAM: ${{ inputs.upstream_branch || 'main' }}
+          IN_TARGET: ${{ inputs.target_branch || 'main' }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            MATRIX="$(jq -cn --arg u "$IN_UPSTREAM" --arg t "$IN_TARGET" '{include: [{upstream: $u, target: $t}]}')"
+          else
+            MATRIX='{"include":[{"upstream":"main","target":"main"},{"upstream":"dev/26.4","target":"dev/26.4"}]}'
+          fi
+          echo "matrix=${MATRIX}" >> "$GITHUB_OUTPUT"
+
+  sync:
+    name: Sync ${{ matrix.target }} ← ${{ matrix.upstream }}
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.prepare.outputs.matrix) }}
     steps:
       - name: Check out Haybale
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: ${{ inputs.target_branch || 'main' }}
+          ref: ${{ matrix.target }}
 
       - name: Configure Git and fetch upstream Canvas
         id: fetch
         env:
-          UPSTREAM_BRANCH: ${{ inputs.upstream_branch || 'main' }}
+          UPSTREAM_BRANCH: ${{ matrix.upstream }}
+          TARGET_BRANCH: ${{ matrix.target }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -50,9 +74,10 @@ jobs:
 
           BEHIND_COUNT="$(git rev-list --count "HEAD..upstream/${UPSTREAM_BRANCH}")"
           SHORT_SHA="$(git rev-parse --short "upstream/${UPSTREAM_BRANCH}")"
+          SAFE_TARGET="$(echo "${TARGET_BRANCH}" | tr '/' '-')"
           echo "behind_count=${BEHIND_COUNT}" >> "$GITHUB_OUTPUT"
           echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
-          echo "branch_name=chore/upstream-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "branch_name=chore/upstream-${SAFE_TARGET}-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
 
           if [ "$BEHIND_COUNT" -eq 0 ]; then
             echo "Already up to date with CraftCanvasMC/Canvas (${UPSTREAM_BRANCH} @ ${SHORT_SHA})."
@@ -66,7 +91,7 @@ jobs:
         id: merge
         if: steps.fetch.outputs.behind_count != '0'
         env:
-          UPSTREAM_BRANCH: ${{ inputs.upstream_branch || 'main' }}
+          UPSTREAM_BRANCH: ${{ matrix.upstream }}
           BRANCH_NAME: ${{ steps.fetch.outputs.branch_name }}
           SHORT_SHA: ${{ steps.fetch.outputs.short_sha }}
         run: |
@@ -168,8 +193,8 @@ jobs:
         if: steps.merge.outputs.merged == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          UPSTREAM_BRANCH: ${{ inputs.upstream_branch || 'main' }}
-          TARGET_BRANCH: ${{ inputs.target_branch || 'main' }}
+          UPSTREAM_BRANCH: ${{ matrix.upstream }}
+          TARGET_BRANCH: ${{ matrix.target }}
           BRANCH_NAME: ${{ steps.fetch.outputs.branch_name }}
           SHORT_SHA: ${{ steps.fetch.outputs.short_sha }}
           BEHIND_COUNT: ${{ steps.fetch.outputs.behind_count }}
@@ -216,7 +241,7 @@ jobs:
             gh pr create \
               --base "${TARGET_BRANCH}" \
               --head "${BRANCH_NAME}" \
-              --title "chore(upstream): sync Canvas ${SHORT_SHA}" \
+              --title "chore(upstream): sync ${TARGET_BRANCH} ← Canvas ${SHORT_SHA}" \
               --body "$BODY" \
               ${DRAFT_FLAG}
           fi
@@ -225,15 +250,16 @@ jobs:
         if: steps.fetch.outputs.behind_count != '0' && (steps.merge.outputs.merged == 'false' || steps.pr.outputs.push_failed == 'true')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          UPSTREAM_BRANCH: ${{ inputs.upstream_branch || 'main' }}
+          UPSTREAM_BRANCH: ${{ matrix.upstream }}
+          TARGET_BRANCH: ${{ matrix.target }}
           SHORT_SHA: ${{ steps.fetch.outputs.short_sha }}
           BEHIND_COUNT: ${{ steps.fetch.outputs.behind_count }}
           CONFLICTS: ${{ steps.merge.outputs.conflicts || '.github/workflows/* (requires local push)' }}
         run: |
           COMMITS="$(git log --oneline "HEAD..upstream/${UPSTREAM_BRANCH}" | head -n 30)"
-          TITLE="Upstream Canvas sync (${SHORT_SHA}) requires manual conflict resolution"
+          TITLE="Upstream Canvas sync (${TARGET_BRANCH} @ ${SHORT_SHA}) requires manual conflict resolution"
           BODY="$(cat <<EOF
-          \`CraftCanvasMC/Canvas\` (\`${UPSTREAM_BRANCH}\`) is **${BEHIND_COUNT} commit(s)** ahead at \`${SHORT_SHA}\`, and an automated merge hit conflicts in non-branding files.
+          \`CraftCanvasMC/Canvas\` (\`${UPSTREAM_BRANCH}\`) is **${BEHIND_COUNT} commit(s)** ahead of \`${TARGET_BRANCH}\` at \`${SHORT_SHA}\`, and an automated merge hit conflicts in non-branding files.
 
           ### Conflicting Files
           \`\`\`text
@@ -248,7 +274,7 @@ jobs:
           ### Local Resolution Steps
           \`\`\`powershell
           git fetch upstream
-          git checkout -b chore/upstream-${SHORT_SHA}
+          git checkout ${TARGET_BRANCH}
           git merge upstream/${UPSTREAM_BRANCH}
           # Resolve conflicts (keep Haybale's features/ patches and community docs)
           .\gradlew.bat applyAllPatches
@@ -257,7 +283,7 @@ jobs:
           EOF
           )"
 
-          EXISTING_ISSUE="$(gh issue list --state open --search "Upstream Canvas sync (${SHORT_SHA}) in:title" --json number --jq '.[0].number // empty')"
+          EXISTING_ISSUE="$(gh issue list --state open --search "Upstream Canvas sync (${TARGET_BRANCH} @ ${SHORT_SHA}) in:title" --json number --jq '.[0].number // empty')"
           if [ -z "$EXISTING_ISSUE" ]; then
             gh issue create --title "$TITLE" --body "$BODY"
           fi
@@ -266,6 +292,8 @@ jobs:
         if: steps.fetch.outputs.behind_count != '0'
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          UPSTREAM_BRANCH: ${{ matrix.upstream }}
+          TARGET_BRANCH: ${{ matrix.target }}
           SHORT_SHA: ${{ steps.fetch.outputs.short_sha }}
           BEHIND_COUNT: ${{ steps.fetch.outputs.behind_count }}
           MERGED: ${{ steps.merge.outputs.merged }}
@@ -275,14 +303,14 @@ jobs:
           if [ -z "$DISCORD_WEBHOOK_URL" ]; then exit 0; fi
           RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           if [ "$MERGED" = "true" ]; then
-            DESC="Opened sync PR for \`CraftCanvasMC/Canvas@${SHORT_SHA}\` (${BEHIND_COUNT} commit(s)). patches_ok=\`${PATCHES_OK}\`, tests_ok=\`${TESTS_OK}\`."
+            DESC="Opened sync PR for \`${TARGET_BRANCH}\` ← \`CraftCanvasMC/Canvas@${UPSTREAM_BRANCH}\` (\`${SHORT_SHA}\`, ${BEHIND_COUNT} commit(s)). patches_ok=\`${PATCHES_OK}\`, tests_ok=\`${TESTS_OK}\`."
             COLOR=3447003
           else
-            DESC="\`CraftCanvasMC/Canvas@${SHORT_SHA}\` (${BEHIND_COUNT} commit(s)) has conflicts requiring manual resolution."
+            DESC="\`CraftCanvasMC/Canvas@${UPSTREAM_BRANCH}\` (\`${SHORT_SHA}\`, ${BEHIND_COUNT} commit(s)) has conflicts merging into \`${TARGET_BRANCH}\`."
             COLOR=16098851
           fi
           PAYLOAD="$(jq -n \
-            --arg title "Upstream Canvas Sync (${SHORT_SHA})" \
+            --arg title "Upstream Canvas Update (${TARGET_BRANCH} @ ${SHORT_SHA})" \
             --arg desc "$DESC" \
             --arg url "$RUN_URL" \
             --argjson color "$COLOR" \
