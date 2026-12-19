@@ -18,16 +18,34 @@
 
 ---
 
-## Overview
+## What It Does
 
-Canvas splits worlds into separate regions that tick in parallel. Haybale bridges common legacy Paper/Bukkit APIs onto region-safe schedulers while keeping every thread guard intact:
+Canvas ticks each region on its own thread. Haybale helps Paper and Bukkit plugins run on top of it without turning off thread checks.
 
-- **Safe Bridges** — Toggleable compatibility bridges for legacy schedulers, sync teleports, global world setters, console command dispatch, metadata, permissions, and TPS queries.
-- **Zero Weakened Checks** — `TickThread` and `RegionizedServer` guards stay 100% enforced, and `PluginMeta#isFoliaSupported()` is never faked.
-- **Per-Plugin Diagnostics** — Tracks thread violations, unsupported APIs, and bridge hits per plugin via `/haybale`.
-- **Clean Fork Layout** — All Haybale code lives in `io.haybale.haybale.*` and `features/` patches; upstream Canvas base, file, and source patches stay untouched.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Safe Bridges</strong><br />
+      Routes legacy schedulers, sync teleports, world setters, and console commands onto safe region or global ticks. Every bridge can be turned off in <code>config/haybale.yml</code>.
+    </td>
+    <td width="50%" valign="top">
+      <strong>No Disabled Checks</strong><br />
+      <code>TickThread</code> and <code>RegionizedServer</code> guards stay on, and <code>isFoliaSupported()</code> is never faked. Cross-region edits still fail safely.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>Error Tracking</strong><br />
+      Logs thread errors, unsupported API calls, and bridge hits per plugin so you can inspect them with <code>/haybale</code>.
+    </td>
+    <td width="50%" valign="top">
+      <strong>Clean Fork</strong><br />
+      Haybale stays in <code>io.haybale.haybale.*</code> and <code>features/</code> patches. Upstream Canvas patches are never touched.
+    </td>
+  </tr>
+</table>
 
-> **Experimental:** Back up worlds before migrating an existing Paper server. World safety always takes priority over plugin compatibility.
+> **Note:** Back up your worlds before switching from Paper. World safety always comes before plugin compatibility.
 
 ---
 
