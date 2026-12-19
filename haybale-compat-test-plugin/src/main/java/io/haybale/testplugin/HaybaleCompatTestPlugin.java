@@ -340,16 +340,26 @@ public final class HaybaleCompatTestPlugin extends JavaPlugin implements Listene
         Bukkit.getRegionScheduler().run(this, regionALoc, t -> {
             try {
                 overworld.setPVP(overworld.getPVP());
+                final boolean typedRuleSet = overworld.setGameRule(
+                    org.bukkit.GameRules.ADVANCE_TIME,
+                    overworld.getGameRuleValue(org.bukkit.GameRules.ADVANCE_TIME)
+                );
+                final String currentAdvanceTime = overworld.getGameRuleValue("advance_time");
+                final boolean stringRuleSet = overworld.setGameRuleValue("advance_time", currentAdvanceTime);
                 final boolean consoleDispatched = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "haybale version");
-                worldSettingsBridgeFuture.complete(consoleDispatched);
+                worldSettingsBridgeFuture.complete(typedRuleSet && stringRuleSet && consoleDispatched);
             } catch (final Throwable unexpected) {
                 getLogger().warning("Unexpected exception in global-world-settings / console-cmd bridge: " + unexpected);
                 worldSettingsBridgeFuture.complete(false);
             }
         });
-        final boolean worldSettingsBridged = worldSettingsBridgeFuture.get(15, TimeUnit.SECONDS)
-            && HaybaleCompatibilityManager.getRegistry().bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS) > settingsHitsBefore
-            && HaybaleCompatibilityManager.getRegistry().bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND) > consoleCmdHitsBefore;
+        final boolean bridgeCallOk = worldSettingsBridgeFuture.get(15, TimeUnit.SECONDS);
+        final long pluginSettingsHits = HaybaleCompatibilityManager.getRegistry().getRecord("HaybaleCompatTest")
+            .map(r -> r.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS)).orElse(0L);
+        final boolean worldSettingsBridged = bridgeCallOk
+            && HaybaleCompatibilityManager.getRegistry().bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS) >= settingsHitsBefore + 3L
+            && HaybaleCompatibilityManager.getRegistry().bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND) > consoleCmdHitsBefore
+            && pluginSettingsHits >= 3L;
 
         final CompletableFuture<Boolean> cmdsOkFuture = new CompletableFuture<>();
         Bukkit.getGlobalRegionScheduler().run(this, t -> {
@@ -361,7 +371,8 @@ public final class HaybaleCompatTestPlugin extends JavaPlugin implements Listene
             final boolean c5 = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "haybale diagnostics");
             final boolean c6 = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "haybale compatibility reload");
             final boolean c7 = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "haybale diagnostics report");
-            cmdsOkFuture.complete(c1 && c2 && c3 && c3b && c4 && c5 && c6 && c7);
+            final boolean c8 = Bukkit.dispatchCommand(Bukkit.getConsoleSender(), "haybale diagnostics report json");
+            cmdsOkFuture.complete(c1 && c2 && c3 && c3b && c4 && c5 && c6 && c7 && c8);
         });
         final boolean cmdsOk = cmdsOkFuture.get(15, TimeUnit.SECONDS);
         final long totalBridgeHits = HaybaleCompatibilityManager.getRegistry().totalBridgeHits();

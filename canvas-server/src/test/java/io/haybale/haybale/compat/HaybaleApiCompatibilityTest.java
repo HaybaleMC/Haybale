@@ -216,6 +216,34 @@ class HaybaleApiCompatibilityTest {
             assertFalse(HaybaleCompatibilityManager.tryDispatchConsoleCommandToGlobalTick(() -> { }, false, true, r -> { }));
             assertFalse(HaybaleCompatibilityManager.shouldFallbackOffRegionTps());
 
+            // Per-plugin bridge overrides take precedence over global bridge toggles
+            final HaybaleCompatibilityConfig withOverrides = new HaybaleCompatibilityConfig(
+                true,
+                true,
+                HaybaleCompatibilityConfig.PluginLoadingMode.ALLOW_UNMARKED,
+                Set.of(),
+                Set.of(),
+                true,
+                true,
+                HaybaleCompatibilityConfig.LegacySyncSchedulerMode.CALLER_REGION_OR_GLOBAL,
+                Set.of(),
+                true,
+                true,
+                true,
+                true,
+                true,
+                java.util.Map.of("specialplugin", java.util.Map.of(
+                    HaybaleCompatibilityRegistry.BridgeType.LEGACY_TELEPORT_ASYNC, false,
+                    HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS, false
+                )),
+                true,
+                25
+            );
+            assertFalse(withOverrides.isBridgeEnabledForPlugin(HaybaleCompatibilityRegistry.BridgeType.LEGACY_TELEPORT_ASYNC, "SpecialPlugin", true));
+            assertFalse(withOverrides.isBridgeEnabledForPlugin(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS, "SPECIALPLUGIN", true));
+            assertTrue(withOverrides.isBridgeEnabledForPlugin(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND, "SpecialPlugin", true));
+            assertTrue(withOverrides.isBridgeEnabledForPlugin(HaybaleCompatibilityRegistry.BridgeType.LEGACY_TELEPORT_ASYNC, "RegularPlugin", true));
+
             // Non-blocking resolution: in-flight returns true immediately without blocking
             final java.util.concurrent.CompletableFuture<Boolean> inFlight = new java.util.concurrent.CompletableFuture<>();
             assertTrue(HaybaleCompatibilityManager.resolveLegacyTeleportFuture(inFlight));

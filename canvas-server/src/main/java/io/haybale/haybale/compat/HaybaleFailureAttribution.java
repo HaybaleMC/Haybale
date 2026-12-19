@@ -108,7 +108,7 @@ public final class HaybaleFailureAttribution {
         return HaybaleCompatibilityRegistry.FailureCategory.EVENT_FAILURE;
     }
 
-    private static Optional<String> findCallingPluginName() {
+    public static Optional<String> findCallingPluginName() {
         return STACK_WALKER.walk(frames -> frames
             .map(StackWalker.StackFrame::getDeclaringClass)
             .map(Class::getClassLoader)

@@ -7,6 +7,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
@@ -41,6 +43,7 @@ public record HaybaleCompatibilityConfig(
     boolean globalWorldSettingsBridge,
     boolean globalConsoleCommandDispatchBridge,
     boolean offRegionTpsFallbackBridge,
+    Map<String, Map<HaybaleCompatibilityRegistry.BridgeType, Boolean>> bridgePluginOverrides,
     boolean recordRuntimeFailures,
     int maxFailureSamplesPerPlugin
 ) {
@@ -95,12 +98,18 @@ public record HaybaleCompatibilityConfig(
             legacy-teleport-async: true
             # Safely dispatch off-global void World time and weather setters onto the global tick thread.
             global-world-time-weather: true
-            # Safely dispatch off-global void World settings setters (PVP, hardcore, spawn limits, ticks per spawns) onto the global tick thread.
+            # Safely dispatch off-global void World settings setters (PVP, hardcore, gamerules, spawn limits, ticks per spawns) onto the global tick thread.
             global-world-settings: true
             # Safely queue off-global Bukkit#dispatchCommand(ConsoleCommandSender, ...) calls onto the global tick thread.
             global-console-command-dispatch: true
             # Allow off-region Bukkit#getTPS() and getAverageTickTime() to fall back to synchronized global tick metrics.
             off-region-tps-fallback: true
+            # Optional per-plugin bridge overrides (case-insensitive plugin names).
+            # Example:
+            # plugin-overrides:
+            #   SomePlugin:
+            #     legacy-teleport-async: false
+            plugin-overrides: {}
 
           diagnostics:
             # Record runtime thread violations and compatibility failures per plugin for /haybale diagnostics.
@@ -127,12 +136,52 @@ public record HaybaleCompatibilityConfig(
         approvedUnmarkedPlugins = normalizeNameSet(approvedUnmarkedPlugins);
         blockedPlugins = normalizeNameSet(blockedPlugins);
         globalSyncApprovedPlugins = normalizeNameSet(globalSyncApprovedPlugins);
+        bridgePluginOverrides = normalizeBridgeOverrides(bridgePluginOverrides);
         if (maxFailureSamplesPerPlugin < MIN_FAILURE_SAMPLES || maxFailureSamplesPerPlugin > MAX_FAILURE_SAMPLES) {
             throw new IllegalArgumentException(
                 "maxFailureSamplesPerPlugin must be between " + MIN_FAILURE_SAMPLES + " and " + MAX_FAILURE_SAMPLES
                     + ", got " + maxFailureSamplesPerPlugin
             );
         }
+    }
+
+    public HaybaleCompatibilityConfig(
+        final boolean enabled,
+        final boolean checkForUpdates,
+        final PluginLoadingMode pluginLoadingMode,
+        final Set<String> approvedUnmarkedPlugins,
+        final Set<String> blockedPlugins,
+        final boolean warnOnExperimentalLoad,
+        final boolean legacyAsyncSchedulerBridge,
+        final LegacySyncSchedulerMode legacySyncSchedulerMode,
+        final Set<String> globalSyncApprovedPlugins,
+        final boolean legacyTeleportAsyncBridge,
+        final boolean globalWorldTimeWeatherBridge,
+        final boolean globalWorldSettingsBridge,
+        final boolean globalConsoleCommandDispatchBridge,
+        final boolean offRegionTpsFallbackBridge,
+        final boolean recordRuntimeFailures,
+        final int maxFailureSamplesPerPlugin
+    ) {
+        this(
+            enabled,
+            checkForUpdates,
+            pluginLoadingMode,
+            approvedUnmarkedPlugins,
+            blockedPlugins,
+            warnOnExperimentalLoad,
+            legacyAsyncSchedulerBridge,
+            legacySyncSchedulerMode,
+            globalSyncApprovedPlugins,
+            legacyTeleportAsyncBridge,
+            globalWorldTimeWeatherBridge,
+            globalWorldSettingsBridge,
+            globalConsoleCommandDispatchBridge,
+            offRegionTpsFallbackBridge,
+            Map.of(),
+            recordRuntimeFailures,
+            maxFailureSamplesPerPlugin
+        );
     }
 
     public HaybaleCompatibilityConfig(
@@ -264,6 +313,27 @@ public record HaybaleCompatibilityConfig(
         return this.globalSyncApprovedPlugins.contains(normalizePluginName(pluginName));
     }
 
+    public boolean hasBridgePluginOverrides() {
+        return !this.bridgePluginOverrides.isEmpty();
+    }
+
+    public boolean isBridgeEnabledForPlugin(
+        final HaybaleCompatibilityRegistry.BridgeType type,
+        final @Nullable String pluginName,
+        final boolean defaultEnabled
+    ) {
+        if (pluginName == null || pluginName.isBlank() || this.bridgePluginOverrides.isEmpty()) {
+            return defaultEnabled;
+        }
+        final Map<HaybaleCompatibilityRegistry.BridgeType, Boolean> overrides =
+            this.bridgePluginOverrides.get(normalizePluginName(pluginName));
+        if (overrides == null) {
+            return defaultEnabled;
+        }
+        final Boolean override = overrides.get(type);
+        return override != null ? override : defaultEnabled;
+    }
+
     /**
      * Loads compatibility configuration from {@code configPath}. If the file does not exist,
      * writes the default template and returns {@link #defaults()}.
@@ -384,6 +454,8 @@ public record HaybaleCompatibilityConfig(
             true,
             "compatibility.bridges.off-region-tps-fallback"
         );
+        final Map<String, Map<HaybaleCompatibilityRegistry.BridgeType, Boolean>> bridgePluginOverrides =
+            getBridgePluginOverrides(bridgesMap);
 
         final Map<?, ?> diagnosticsMap = getOptionalMap(compatMap, "diagnostics");
         final boolean recordFailures = getBoolean(
@@ -414,9 +486,94 @@ public record HaybaleCompatibilityConfig(
             globalWorldSettingsBridge,
             globalConsoleCommandDispatchBridge,
             offRegionTpsFallbackBridge,
+            bridgePluginOverrides,
             recordFailures,
             maxSamples
         );
+    }
+
+    private static Map<String, Map<HaybaleCompatibilityRegistry.BridgeType, Boolean>> normalizeBridgeOverrides(
+        final @Nullable Map<String, Map<HaybaleCompatibilityRegistry.BridgeType, Boolean>> input
+    ) {
+        if (input == null || input.isEmpty()) {
+            return Map.of();
+        }
+        final Map<String, Map<HaybaleCompatibilityRegistry.BridgeType, Boolean>> out = new LinkedHashMap<>();
+        for (final Map.Entry<String, Map<HaybaleCompatibilityRegistry.BridgeType, Boolean>> entry : input.entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null || entry.getValue().isEmpty()) {
+                continue;
+            }
+            final String plugin = normalizePluginName(entry.getKey());
+            if (plugin.isEmpty()) {
+                continue;
+            }
+            final EnumMap<HaybaleCompatibilityRegistry.BridgeType, Boolean> inner =
+                new EnumMap<>(HaybaleCompatibilityRegistry.BridgeType.class);
+            inner.putAll(entry.getValue());
+            out.put(plugin, Collections.unmodifiableMap(inner));
+        }
+        return out.isEmpty() ? Map.of() : Collections.unmodifiableMap(out);
+    }
+
+    private static Map<String, Map<HaybaleCompatibilityRegistry.BridgeType, Boolean>> getBridgePluginOverrides(
+        final @Nullable Map<?, ?> bridgesMap
+    ) {
+        final Map<?, ?> rawOverrides = getOptionalMap(bridgesMap, "plugin-overrides");
+        if (rawOverrides == null || rawOverrides.isEmpty()) {
+            return Map.of();
+        }
+        final Map<String, Map<HaybaleCompatibilityRegistry.BridgeType, Boolean>> out = new LinkedHashMap<>();
+        for (final Map.Entry<?, ?> entry : rawOverrides.entrySet()) {
+            if (entry.getKey() == null || entry.getValue() == null) {
+                continue;
+            }
+            if (!(entry.getKey() instanceof String rawPlugin)) {
+                throw new IllegalArgumentException(
+                    "Expected plugin name string under 'compatibility.bridges.plugin-overrides', got "
+                        + entry.getKey().getClass().getSimpleName()
+                );
+            }
+            if (!(entry.getValue() instanceof Map<?, ?> bridgeMap)) {
+                throw new IllegalArgumentException(
+                    "Expected YAML mapping at 'compatibility.bridges.plugin-overrides." + rawPlugin + "', got "
+                        + entry.getValue().getClass().getSimpleName()
+                );
+            }
+            final EnumMap<HaybaleCompatibilityRegistry.BridgeType, Boolean> parsed =
+                new EnumMap<>(HaybaleCompatibilityRegistry.BridgeType.class);
+            for (final Map.Entry<?, ?> bridgeEntry : bridgeMap.entrySet()) {
+                if (bridgeEntry.getKey() == null || bridgeEntry.getValue() == null) {
+                    continue;
+                }
+                final String key = String.valueOf(bridgeEntry.getKey()).trim().toLowerCase(Locale.ROOT);
+                final HaybaleCompatibilityRegistry.BridgeType type = parseBridgeKey(key, rawPlugin);
+                if (!(bridgeEntry.getValue() instanceof Boolean bool)) {
+                    throw new IllegalArgumentException(
+                        "Invalid boolean at 'compatibility.bridges.plugin-overrides." + rawPlugin + "." + key + "': "
+                            + bridgeEntry.getValue()
+                    );
+                }
+                parsed.put(type, bool);
+            }
+            if (!parsed.isEmpty()) {
+                out.put(normalizePluginName(rawPlugin), Collections.unmodifiableMap(parsed));
+            }
+        }
+        return out.isEmpty() ? Map.of() : Collections.unmodifiableMap(out);
+    }
+
+    private static HaybaleCompatibilityRegistry.BridgeType parseBridgeKey(final String key, final String plugin) {
+        return switch (key) {
+            case "legacy-teleport-async" -> HaybaleCompatibilityRegistry.BridgeType.LEGACY_TELEPORT_ASYNC;
+            case "global-world-time-weather" -> HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_TIME_WEATHER;
+            case "global-world-settings" -> HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS;
+            case "global-console-command-dispatch" -> HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND;
+            case "off-region-tps-fallback" -> HaybaleCompatibilityRegistry.BridgeType.OFF_REGION_TPS_FALLBACK;
+            default -> throw new IllegalArgumentException(
+                "Unknown bridge key '" + key + "' at 'compatibility.bridges.plugin-overrides." + plugin
+                    + "'. Allowed keys: [legacy-teleport-async, global-world-time-weather, global-world-settings, global-console-command-dispatch, off-region-tps-fallback]"
+            );
+        };
     }
 
     private static Set<String> normalizeNameSet(final Collection<String> input) {
