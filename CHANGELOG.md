@@ -9,6 +9,10 @@ Release tags follow Paper's format: `v<mcVersion>-<build>` (for example, `v26.3-
 ## [Unreleased]
 
 - **Minecraft 26.4.1 Update (`dev/26.4`):** Synced upstream `CraftCanvasMC/Canvas` `dc241583` (`mcVersion = 26.4.1`, Paper `2e86cf03`) and refreshed `0006` / `0008` feature patches.
+- **GameRule Global-Tick Bridge:** Expanded `global-world-settings` (`0010`) to dispatch off-global `CraftWorld#setGameRule` and `setGameRuleValue` calls onto the global tick thread after eager validation.
+- **Per-Plugin Bridge Tracking:** Attributed hits across all bridges (`teleportAsync`, `worldTimeWeather`, `worldSettings`, `consoleCmd`, `tps`, plus legacy scheduler) to calling plugins in `/haybale compatibility inspect <plugin>`, `/haybale diagnostics`, and exported reports.
+- **Per-Plugin Bridge Overrides:** Added `compatibility.bridges.plugin-overrides` in `config/haybale.yml` (hot-reloadable, zero overhead when empty) to toggle individual bridges per plugin.
+- **JSON Diagnostics Export:** Added `/haybale diagnostics report json` to export structured reports to `logs/haybale-diagnostics-<timestamp>.json` off-thread.
 
 ---
 

@@ -53,6 +53,7 @@ class HaybaleDiagnosticsTest {
         assertNotNull(diagnostics);
         final CommandNode<CommandSourceStack> report = diagnostics.getChild("report");
         assertNotNull(report);
+        assertNotNull(report.getChild("json"));
 
         final CommandSourceStack reportAllowed = Mockito.mock(CommandSourceStack.class);
         Mockito.when(reportAllowed.hasPermission(
@@ -320,8 +321,8 @@ class HaybaleDiagnosticsTest {
 
         registry.recordPluginLegacyTask("LegacyPlugin", false);
         registry.recordPluginLegacyTask("LegacyPlugin", true);
-        registry.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.LEGACY_TELEPORT_ASYNC);
-        registry.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS);
+        registry.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.LEGACY_TELEPORT_ASYNC, "LegacyPlugin");
+        registry.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS, "LegacyPlugin");
         registry.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND);
 
         final String report = DiagnosticsSubCommand.buildPlainTextReport(config, registry);
@@ -329,20 +330,36 @@ class HaybaleDiagnosticsTest {
         assertTrue(report.contains("bridges: teleportAsync=true, worldTimeWeather=true, worldSettings=true, consoleCmd=true, offRegionTps=true"), report);
         assertTrue(report.contains("--- Bridge Usage ---"), report);
         assertTrue(report.contains("total=5 (asyncTasks=1, syncTasks=1, teleportAsync=1, worldTimeWeather=0, worldSettings=1, consoleCmd=1, offRegionTps=0)"), report);
-        assertTrue(report.contains("LegacyPlugin (2.0) [EXPERIMENTAL_APPROVED] declaredFolia=false legacyTasks(async=1, sync=1)"), report);
+        assertTrue(report.contains("LegacyPlugin (2.0) [EXPERIMENTAL_APPROVED] declaredFolia=false bridgeHits=4 (async=1, sync=1, tp=1, timeWeather=0, worldSettings=1, consoleCmd=0, tps=0)"), report);
         assertTrue(report.contains("CraftServer#unloadWorld"), report);
 
         final String inspect = PlainTextComponentSerializer.plainText().serialize(
             CompatibilitySubCommand.buildInspectComponent("LegacyPlugin", registry)
         );
-        assertTrue(inspect.contains("Bridged Legacy Tasks: async=1, sync=1"), inspect);
+        assertTrue(inspect.contains("Bridge Hits: total=4 (async=1, sync=1, tp=1, timeWeather=0, worldSettings=1, consoleCmd=0, tps=0)"), inspect);
 
         final String diagnostics = PlainTextComponentSerializer.plainText().serialize(
             DiagnosticsSubCommand.buildDiagnosticsComponent(config, registry)
         );
         assertTrue(diagnostics.contains("Bridge Hits: total=5"), diagnostics);
-        assertTrue(diagnostics.contains("Top Legacy Scheduler Users:"), diagnostics);
-        assertTrue(diagnostics.contains("LegacyPlugin: async=1, sync=1"), diagnostics);
+        assertTrue(diagnostics.contains("Top Bridged Plugins:"), diagnostics);
+        assertTrue(diagnostics.contains("LegacyPlugin: total=4 (async=1, sync=1, tp=1, worldSettings=1)"), diagnostics);
+
+        // Verify JSON diagnostics report produces valid structured JSON
+        final String jsonReport = DiagnosticsSubCommand.buildJsonReport(config, registry);
+        final com.google.gson.JsonObject parsed = com.google.gson.JsonParser.parseString(jsonReport).getAsJsonObject();
+        assertEquals(5L, parsed.getAsJsonObject("bridgeUsage").get("total").getAsLong());
+        assertEquals(1L, parsed.getAsJsonObject("failureTotals").get("total").getAsLong());
+        final com.google.gson.JsonObject pluginJson = parsed.getAsJsonArray("plugins").get(0).getAsJsonObject();
+        assertEquals("LegacyPlugin", pluginJson.get("name").getAsString());
+        assertEquals(4L, pluginJson.getAsJsonObject("bridgeHits").get("total").getAsLong());
+        assertEquals(1L, pluginJson.getAsJsonObject("bridgeHits").get("teleportAsync").getAsLong());
+        assertEquals(1L, pluginJson.getAsJsonObject("bridgeHits").get("worldSettings").getAsLong());
+
+        final java.nio.file.Path writtenJson = DiagnosticsSubCommand.writeDiagnosticsReport(tempDir.resolve("logs"), jsonReport, ".json");
+        assertTrue(java.nio.file.Files.exists(writtenJson));
+        assertTrue(writtenJson.getFileName().toString().endsWith(".json"));
+        assertEquals(jsonReport, java.nio.file.Files.readString(writtenJson, java.nio.charset.StandardCharsets.UTF_8));
 
         final String failuresOnly = PlainTextComponentSerializer.plainText().serialize(
             CompatibilitySubCommand.buildFailuresComponent(registry)

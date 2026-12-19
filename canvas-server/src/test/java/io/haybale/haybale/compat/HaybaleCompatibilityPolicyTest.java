@@ -68,6 +68,10 @@ class HaybaleCompatibilityPolicyTest {
                 legacy-teleport-async: false
                 global-world-time-weather: true
                 off-region-tps-fallback: false
+                plugin-overrides:
+                  WorldGuard:
+                    legacy-teleport-async: true
+                    global-world-settings: false
               diagnostics:
                 record-runtime-failures: true
                 max-failure-samples-per-plugin: 10
@@ -86,6 +90,11 @@ class HaybaleCompatibilityPolicyTest {
         assertFalse(config.legacyTeleportAsyncBridge());
         assertTrue(config.globalWorldTimeWeatherBridge());
         assertFalse(config.offRegionTpsFallbackBridge());
+        assertTrue(config.hasBridgePluginOverrides());
+        assertTrue(config.isBridgeEnabledForPlugin(HaybaleCompatibilityRegistry.BridgeType.LEGACY_TELEPORT_ASYNC, "worldguard", config.legacyTeleportAsyncBridge()));
+        assertFalse(config.isBridgeEnabledForPlugin(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS, "WorldGuard", config.globalWorldSettingsBridge()));
+        assertFalse(config.isBridgeEnabledForPlugin(HaybaleCompatibilityRegistry.BridgeType.LEGACY_TELEPORT_ASYNC, "OtherPlugin", config.legacyTeleportAsyncBridge()));
+        assertTrue(config.isBridgeEnabledForPlugin(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS, "OtherPlugin", config.globalWorldSettingsBridge()));
         assertEquals(10, config.maxFailureSamplesPerPlugin());
     }
 
@@ -113,6 +122,16 @@ class HaybaleCompatibilityPolicyTest {
               enabled: "yes-please"
             """, StandardCharsets.UTF_8);
         assertThrows(IllegalArgumentException.class, () -> HaybaleCompatibilityConfig.load(badBool));
+
+        final Path badOverrideKey = tempDir.resolve("bad-override.yml");
+        Files.writeString(badOverrideKey, """
+            compatibility:
+              bridges:
+                plugin-overrides:
+                  SomePlugin:
+                    not-a-real-bridge: false
+            """, StandardCharsets.UTF_8);
+        assertThrows(IllegalArgumentException.class, () -> HaybaleCompatibilityConfig.load(badOverrideKey));
     }
 
     @Test

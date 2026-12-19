@@ -173,13 +173,17 @@ public final class CompatibilitySubCommand implements HaybaleSubCommand {
             .append(Component.text(", legacy-sync=" + config.legacySyncSchedulerMode().name(), INFORMATION))
             .appendNewline();
 
+        final String overrideSummary = config.hasBridgePluginOverrides()
+            ? ", overrides=" + config.bridgePluginOverrides().size()
+            : "";
         builder.append(Component.text(" Bridges: ", PRIMARY))
             .append(Component.text(
                 "teleportAsync=" + config.legacyTeleportAsyncBridge()
                     + ", worldTimeWeather=" + config.globalWorldTimeWeatherBridge()
                     + ", worldSettings=" + config.globalWorldSettingsBridge()
                     + ", consoleCmd=" + config.globalConsoleCommandDispatchBridge()
-                    + ", offRegionTps=" + config.offRegionTpsFallbackBridge(),
+                    + ", offRegionTps=" + config.offRegionTpsFallbackBridge()
+                    + overrideSummary,
                 INFORMATION
             ))
             .appendNewline();
@@ -307,9 +311,16 @@ public final class CompatibilitySubCommand implements HaybaleSubCommand {
             .append(Component.text(record.decisionReason(), INFORMATION))
             .appendNewline();
 
-        builder.append(Component.text(" Bridged Legacy Tasks: ", PRIMARY))
+        builder.append(Component.text(" Bridge Hits: ", PRIMARY))
             .append(Component.text(
-                "async=" + record.legacyAsyncTasks() + ", sync=" + record.legacySyncTasks(),
+                "total=" + record.totalBridgeHits()
+                    + " (async=" + record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.LEGACY_ASYNC_SCHEDULER)
+                    + ", sync=" + record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.LEGACY_SYNC_SCHEDULER)
+                    + ", tp=" + record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.LEGACY_TELEPORT_ASYNC)
+                    + ", timeWeather=" + record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_TIME_WEATHER)
+                    + ", worldSettings=" + record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS)
+                    + ", consoleCmd=" + record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND)
+                    + ", tps=" + record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.OFF_REGION_TPS_FALLBACK) + ")",
                 INFORMATION
             ))
             .appendNewline();

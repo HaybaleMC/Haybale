@@ -82,11 +82,28 @@ public final class HaybaleCompatibilityManager {
      * already on the global tick thread, when compatibility mode is disabled, or before region
      * ticking has started so strict thread-ownership enforcement runs untouched.
      */
+    private static boolean isBridgeEnabledForCaller(
+        final HaybaleCompatibilityRegistry.BridgeType type,
+        final boolean globalDefault
+    ) {
+        final HaybaleCompatibilityConfig config = activeConfig;
+        if (!config.enabled()) {
+            return false;
+        }
+        if (!config.hasBridgePluginOverrides()) {
+            return globalDefault;
+        }
+        final String caller = HaybaleFailureAttribution.findCallingPluginName().orElse(null);
+        return config.isBridgeEnabledForPlugin(type, caller, globalDefault);
+    }
+
     public static boolean canDispatchToGlobalTick() {
         return !io.papermc.paper.threadedregions.RegionizedServer.isGlobalTickThread()
-            && activeConfig.enabled()
-            && activeConfig.globalWorldTimeWeatherBridge()
-            && io.papermc.paper.threadedregions.TickRegions.hasStarted();
+            && io.papermc.paper.threadedregions.TickRegions.hasStarted()
+            && isBridgeEnabledForCaller(
+                HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_TIME_WEATHER,
+                activeConfig.globalWorldTimeWeatherBridge()
+            );
     }
 
     public static boolean tryDispatchToGlobalTick(final Runnable task) {
@@ -104,27 +121,37 @@ public final class HaybaleCompatibilityManager {
         final boolean tickRegionsStarted,
         final java.util.function.Consumer<Runnable> globalTaskEnqueuer
     ) {
-        if (isGlobalTickThread || !activeConfig.enabled() || !activeConfig.globalWorldTimeWeatherBridge() || !tickRegionsStarted) {
+        if (isGlobalTickThread || !tickRegionsStarted || !activeConfig.enabled()) {
+            return false;
+        }
+        final String caller = HaybaleFailureAttribution.findCallingPluginName().orElse(null);
+        if (!activeConfig.isBridgeEnabledForPlugin(
+            HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_TIME_WEATHER,
+            caller,
+            activeConfig.globalWorldTimeWeatherBridge()
+        )) {
             return false;
         }
         globalTaskEnqueuer.accept(task);
-        REGISTRY.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_TIME_WEATHER);
+        REGISTRY.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_TIME_WEATHER, caller);
         return true;
     }
 
     /**
      * Safely bridges fire-and-forget global-only world settings mutations (PVP, hardcore,
-     * spawn limits, and ticks per spawns) onto the global tick thread when compatibility mode
-     * and {@code compatibility.bridges.global-world-settings} are enabled.
+     * gamerules, spawn limits, and ticks per spawns) onto the global tick thread when compatibility
+     * mode and {@code compatibility.bridges.global-world-settings} are enabled.
      * <p>
      * Never weakens {@code RegionizedServer#ensureGlobalTickThread}: returns {@code false} when
      * already on the global tick thread, when disabled, or before region ticking has started.
      */
     public static boolean canDispatchWorldSettingsToGlobalTick() {
         return !io.papermc.paper.threadedregions.RegionizedServer.isGlobalTickThread()
-            && activeConfig.enabled()
-            && activeConfig.globalWorldSettingsBridge()
-            && io.papermc.paper.threadedregions.TickRegions.hasStarted();
+            && io.papermc.paper.threadedregions.TickRegions.hasStarted()
+            && isBridgeEnabledForCaller(
+                HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS,
+                activeConfig.globalWorldSettingsBridge()
+            );
     }
 
     public static boolean tryDispatchWorldSettingsToGlobalTick(final Runnable task) {
@@ -142,11 +169,19 @@ public final class HaybaleCompatibilityManager {
         final boolean tickRegionsStarted,
         final java.util.function.Consumer<Runnable> globalTaskEnqueuer
     ) {
-        if (isGlobalTickThread || !activeConfig.enabled() || !activeConfig.globalWorldSettingsBridge() || !tickRegionsStarted) {
+        if (isGlobalTickThread || !tickRegionsStarted || !activeConfig.enabled()) {
+            return false;
+        }
+        final String caller = HaybaleFailureAttribution.findCallingPluginName().orElse(null);
+        if (!activeConfig.isBridgeEnabledForPlugin(
+            HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS,
+            caller,
+            activeConfig.globalWorldSettingsBridge()
+        )) {
             return false;
         }
         globalTaskEnqueuer.accept(task);
-        REGISTRY.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS);
+        REGISTRY.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS, caller);
         return true;
     }
 
@@ -160,9 +195,11 @@ public final class HaybaleCompatibilityManager {
      */
     public static boolean canDispatchConsoleCommandToGlobalTick() {
         return !io.papermc.paper.threadedregions.RegionizedServer.isGlobalTickThread()
-            && activeConfig.enabled()
-            && activeConfig.globalConsoleCommandDispatchBridge()
-            && io.papermc.paper.threadedregions.TickRegions.hasStarted();
+            && io.papermc.paper.threadedregions.TickRegions.hasStarted()
+            && isBridgeEnabledForCaller(
+                HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND,
+                activeConfig.globalConsoleCommandDispatchBridge()
+            );
     }
 
     public static boolean tryDispatchConsoleCommandToGlobalTick(final Runnable task) {
@@ -180,11 +217,19 @@ public final class HaybaleCompatibilityManager {
         final boolean tickRegionsStarted,
         final java.util.function.Consumer<Runnable> globalTaskEnqueuer
     ) {
-        if (isGlobalTickThread || !activeConfig.enabled() || !activeConfig.globalConsoleCommandDispatchBridge() || !tickRegionsStarted) {
+        if (isGlobalTickThread || !tickRegionsStarted || !activeConfig.enabled()) {
+            return false;
+        }
+        final String caller = HaybaleFailureAttribution.findCallingPluginName().orElse(null);
+        if (!activeConfig.isBridgeEnabledForPlugin(
+            HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND,
+            caller,
+            activeConfig.globalConsoleCommandDispatchBridge()
+        )) {
             return false;
         }
         globalTaskEnqueuer.accept(task);
-        REGISTRY.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND);
+        REGISTRY.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND, caller);
         return true;
     }
 
@@ -197,7 +242,10 @@ public final class HaybaleCompatibilityManager {
     }
 
     static boolean shouldBridgeLegacyTeleport(final boolean tickRegionsStarted) {
-        return activeConfig.enabled() && activeConfig.legacyTeleportAsyncBridge() && tickRegionsStarted;
+        return tickRegionsStarted && isBridgeEnabledForCaller(
+            HaybaleCompatibilityRegistry.BridgeType.LEGACY_TELEPORT_ASYNC,
+            activeConfig.legacyTeleportAsyncBridge()
+        );
     }
 
     /**
@@ -205,9 +253,17 @@ public final class HaybaleCompatibilityManager {
      * may fall back to synchronized global tick metrics instead of throwing.
      */
     public static boolean shouldFallbackOffRegionTps() {
-        final boolean allowed = activeConfig.enabled() && activeConfig.offRegionTpsFallbackBridge();
+        if (!activeConfig.enabled()) {
+            return false;
+        }
+        final String caller = HaybaleFailureAttribution.findCallingPluginName().orElse(null);
+        final boolean allowed = activeConfig.isBridgeEnabledForPlugin(
+            HaybaleCompatibilityRegistry.BridgeType.OFF_REGION_TPS_FALLBACK,
+            caller,
+            activeConfig.offRegionTpsFallbackBridge()
+        );
         if (allowed) {
-            REGISTRY.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.OFF_REGION_TPS_FALLBACK);
+            REGISTRY.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.OFF_REGION_TPS_FALLBACK, caller);
         }
         return allowed;
     }
@@ -218,7 +274,8 @@ public final class HaybaleCompatibilityManager {
      * or {@code true} once the async region transfer has been accepted.
      */
     public static boolean resolveLegacyTeleportFuture(final java.util.concurrent.CompletableFuture<Boolean> future) {
-        REGISTRY.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.LEGACY_TELEPORT_ASYNC);
+        final String caller = HaybaleFailureAttribution.findCallingPluginName().orElse(null);
+        REGISTRY.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.LEGACY_TELEPORT_ASYNC, caller);
         if (future.isDone()) {
             return Boolean.TRUE.equals(future.getNow(Boolean.FALSE));
         }

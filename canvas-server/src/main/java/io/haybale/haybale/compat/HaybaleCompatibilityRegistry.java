@@ -64,8 +64,7 @@ public final class HaybaleCompatibilityRegistry {
         private final AtomicLong schedulerErrors = new AtomicLong();
         private final AtomicLong unsupportedApiErrors = new AtomicLong();
         private final AtomicLong eventFailures = new AtomicLong();
-        private final LongAdder legacyAsyncTasks = new LongAdder();
-        private final LongAdder legacySyncTasks = new LongAdder();
+        private final EnumMap<BridgeType, LongAdder> bridgeHits = createBridgeHitCounters();
 
         private final ConcurrentLinkedDeque<FailureSample> recentSamples = new ConcurrentLinkedDeque<>();
         private final AtomicInteger sampleCount = new AtomicInteger();
@@ -139,20 +138,28 @@ public final class HaybaleCompatibilityRegistry {
             return this.eventFailures.get();
         }
 
+        public long bridgeHits(final BridgeType type) {
+            return this.bridgeHits.get(Objects.requireNonNull(type, "type")).sum();
+        }
+
+        public long totalBridgeHits() {
+            long total = 0L;
+            for (final LongAdder adder : this.bridgeHits.values()) {
+                total += adder.sum();
+            }
+            return total;
+        }
+
         public long legacyAsyncTasks() {
-            return this.legacyAsyncTasks.sum();
+            return this.bridgeHits(BridgeType.LEGACY_ASYNC_SCHEDULER);
         }
 
         public long legacySyncTasks() {
-            return this.legacySyncTasks.sum();
+            return this.bridgeHits(BridgeType.LEGACY_SYNC_SCHEDULER);
         }
 
-        void recordLegacyAsyncTask() {
-            this.legacyAsyncTasks.increment();
-        }
-
-        void recordLegacySyncTask() {
-            this.legacySyncTasks.increment();
+        void recordBridgeHit(final BridgeType type) {
+            this.bridgeHits.get(Objects.requireNonNull(type, "type")).increment();
         }
 
         public List<FailureSample> recentSamples() {
@@ -209,17 +216,20 @@ public final class HaybaleCompatibilityRegistry {
         this.bridgeHits.get(Objects.requireNonNull(type, "type")).increment();
     }
 
-    public void recordPluginLegacyTask(final String pluginName, final boolean sync) {
-        this.recordBridgeHit(sync ? BridgeType.LEGACY_SYNC_SCHEDULER : BridgeType.LEGACY_ASYNC_SCHEDULER);
-        final PluginRecord record = this.records.get(HaybaleCompatibilityConfig.normalizePluginName(pluginName));
-        if (record == null) {
+    public void recordBridgeHit(final BridgeType type, final @Nullable String pluginName) {
+        Objects.requireNonNull(type, "type");
+        this.bridgeHits.get(type).increment();
+        if (pluginName == null || pluginName.isBlank()) {
             return;
         }
-        if (sync) {
-            record.recordLegacySyncTask();
-        } else {
-            record.recordLegacyAsyncTask();
+        final PluginRecord record = this.records.get(HaybaleCompatibilityConfig.normalizePluginName(pluginName));
+        if (record != null) {
+            record.recordBridgeHit(type);
         }
+    }
+
+    public void recordPluginLegacyTask(final String pluginName, final boolean sync) {
+        this.recordBridgeHit(sync ? BridgeType.LEGACY_SYNC_SCHEDULER : BridgeType.LEGACY_ASYNC_SCHEDULER, pluginName);
     }
 
     public long bridgeHits(final BridgeType type) {
