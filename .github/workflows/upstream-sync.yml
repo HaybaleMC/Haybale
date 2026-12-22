@@ -193,6 +193,7 @@ jobs:
         if: steps.merge.outputs.merged == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           UPSTREAM_BRANCH: ${{ matrix.upstream }}
           TARGET_BRANCH: ${{ matrix.target }}
           BRANCH_NAME: ${{ steps.fetch.outputs.branch_name }}
@@ -250,6 +251,7 @@ jobs:
         if: steps.fetch.outputs.behind_count != '0' && (steps.merge.outputs.merged == 'false' || steps.pr.outputs.push_failed == 'true')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           UPSTREAM_BRANCH: ${{ matrix.upstream }}
           TARGET_BRANCH: ${{ matrix.target }}
           SHORT_SHA: ${{ steps.fetch.outputs.short_sha }}
@@ -289,7 +291,7 @@ jobs:
           fi
 
       - name: Notify Discord on Upstream Canvas Update
-        if: steps.fetch.outputs.behind_count != '0'
+        if: always() && steps.fetch.outputs.behind_count != '0'
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           UPSTREAM_BRANCH: ${{ matrix.upstream }}
