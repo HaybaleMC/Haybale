@@ -8,6 +8,7 @@ Release tags follow Paper's format: `v<mcVersion>-<build>` (for example, `v26.3-
 
 ## [Unreleased]
 
+- **Upstream Canvas Sync (`dev/26.4`):** Merged upstream `CraftCanvasMC/Canvas` `6599bbd2` (Paper `28342c2c`, random teleport rewrite, vanilla above-world teleport behavior).
 - **Minecraft 26.4.1 Update (`dev/26.4`):** Synced upstream `CraftCanvasMC/Canvas` `dc241583` (`mcVersion = 26.4.1`, Paper `2e86cf03`) and refreshed `0006` / `0008` feature patches.
 - **GameRule Global-Tick Bridge:** Expanded `global-world-settings` (`0010`) to dispatch off-global `CraftWorld#setGameRule` and `setGameRuleValue` calls onto the global tick thread after eager validation.
 - **Per-Plugin Bridge Tracking:** Attributed hits across all bridges (`teleportAsync`, `worldTimeWeather`, `worldSettings`, `consoleCmd`, `tps`, plus legacy scheduler) to calling plugins in `/haybale compatibility inspect <plugin>`, `/haybale diagnostics`, and exported reports.
