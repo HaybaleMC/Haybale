@@ -11,7 +11,7 @@ Tests: io.haybale.haybale.HaybaleBrandingTest
 Upstream-Ownership: Haybale-owned (isolated feature patch on top of Canvas)
 
 diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
-index eca9172cb4ab431c58b994ae6da277076bd385a1..6f52a40138b5eac5984d0fd7e5ef438dff780b56 100644
+index 40739b098755a7d43de1ec4434ba3b29cb8fab8e..864343228c31f8e0d83dc38b09001f1a51bc0e79 100644
 --- a/net/minecraft/commands/Commands.java
 +++ b/net/minecraft/commands/Commands.java
 @@ -289,6 +289,7 @@ public class Commands {

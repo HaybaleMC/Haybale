@@ -298,10 +298,10 @@ index a7f3dfffe271f595131d88677f794f0bb952b5e5..b1cad42035df165689d170eeb26f3561
          }
          // Folia end - region threading
 diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
-index e67e24683f5b1074dd42b233b91fd8a1dc7d0aed..fd06d2a6f0e47b632980c63dc336d1e272e65912 100644
+index ad95f47ae2499dc9977d0507652faeca664a0061..00a5ea628f53cd065f8e9f0ba2144f823fcd1f41 100644
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
-@@ -1343,6 +1343,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
+@@ -1346,6 +1346,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
      protected boolean teleport0(Location location, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause cause, io.papermc.paper.entity.TeleportFlag... flags) {
          // Folia start - region threading
          if (true) {
