@@ -425,7 +425,7 @@ public class GlobalConfiguration extends Part {
                 );
         }
 
-        public FluidPostProcessingMode fluidPostProcessingAlgorithm = FluidPostProcessingMode.VANILLA;
+        public FluidPostProcessingMode fluidPostProcessingAlgorithm = FluidPostProcessingMode.FILTERED; // Haybale - safe vanilla-identical default
 
         public enum FluidPostProcessingMode {
             VANILLA,
@@ -537,10 +537,10 @@ public class GlobalConfiguration extends Part {
         }
 
         public boolean filterVelocityPacket = false;
-        public boolean stripLoreFromEntityItems = false;
-        public boolean alternativePlayerListTick = false;
+        public boolean stripLoreFromEntityItems = true; // Haybale - safe vanilla-identical default
+        public boolean alternativePlayerListTick = true; // Haybale - safe vanilla-identical default
         public int playerInfoSendInterval = 600;
-        public boolean purpurAlternativeKeepalive = false;
+        public boolean purpurAlternativeKeepalive = true; // Haybale - safe vanilla-identical default
 
         // Originally from Leaf: https://github.com/Winds-Studio/Leaf/blob/58a4a9cb7994474e63ba49205cd21e89f8dacc9a/leaf-server/minecraft-patches/features/0216-Flush-location-while-knockback.patch
         // License described in Leaf-Flush-location-while-knockback.patch

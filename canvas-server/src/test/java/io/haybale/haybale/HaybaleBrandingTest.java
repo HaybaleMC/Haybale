@@ -176,4 +176,20 @@ class HaybaleBrandingTest {
         assertNotNull(root, "Expected /haybale root command to be registered");
         assertNotNull(root.getChild("version"), "Expected /haybale version subcommand to be registered");
     }
+
+    @Test
+    void testSafeCanvasPerformanceDefaults() {
+        final var chunkSystem = new io.canvasmc.canvas.GlobalConfiguration.ChunkSystem();
+        assertEquals(io.canvasmc.canvas.GlobalConfiguration.ChunkSystem.FluidPostProcessingMode.FILTERED, chunkSystem.fluidPostProcessingAlgorithm);
+        assertFalse(chunkSystem.optimizeTreasureMapLocating);
+
+        final var networking = new io.canvasmc.canvas.GlobalConfiguration.Networking();
+        assertTrue(networking.stripLoreFromEntityItems);
+        assertTrue(networking.alternativePlayerListTick);
+        assertTrue(networking.purpurAlternativeKeepalive);
+        assertFalse(networking.filterVelocityPacket);
+
+        final var itemEntities = new io.canvasmc.canvas.WorldConfig.Entities.ItemEntities();
+        assertTrue(itemEntities.itemEntitiesWaitTwoSecondsForMergeCheckAlways);
+    }
 }

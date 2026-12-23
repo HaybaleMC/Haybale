@@ -350,7 +350,7 @@ public class WorldConfig extends Part {
             @Undocumented("Doesn't require docs.")
             public boolean itemEntitiesImmuneToLightning = false;
             public double itemEntityVelocityOnDeathFactor = 1.0D;
-            public boolean itemEntitiesWaitTwoSecondsForMergeCheckAlways = false;
+            public boolean itemEntitiesWaitTwoSecondsForMergeCheckAlways = true; // Haybale - safe near-vanilla default
         }
 
         public EntityCollisionMode entityCollisionMode = EntityCollisionMode.VANILLA;
@@ -583,8 +583,8 @@ public class WorldConfig extends Part {
 
     public double waypointUpdateScale = 4000.0D;
     public boolean disableCriterionTrigger = false;
-    public boolean cactusCheckSurvivalBeforeGrowth = false;
-    public boolean enableSuffocationOptimization = false;
+    public boolean cactusCheckSurvivalBeforeGrowth = true; // Haybale - safe near-vanilla default
+    public boolean enableSuffocationOptimization = true; // Haybale - safe vanilla-identical default
 
     public Redstone redstone = new Redstone();
     public static class Redstone extends Part {
