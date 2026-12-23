@@ -237,13 +237,21 @@ class HaybaleDiagnosticsTest {
         HaybaleFailureAttribution.recordUnsupportedApi("CraftServer#unloadWorld", "Unsupported in region threading");
         assertEquals(1L, registry.unattributedUnsupportedApiErrors());
 
-        // Real CraftServerTickManager stub MUST still throw UnsupportedOperationException AND record telemetry
+        // CraftServerTickManager: read-only getters succeed when compatibility is enabled, while mutators throw + record telemetry
         final Class<?> tickManagerClass = Class.forName("org.bukkit.craftbukkit.CraftServerTickManager");
         final var ctor = tickManagerClass.getDeclaredConstructor(net.minecraft.server.ServerTickRateManager.class);
         ctor.setAccessible(true);
-        final org.bukkit.ServerTickManager tickManager = (org.bukkit.ServerTickManager) ctor.newInstance((Object) null);
-        assertThrows(UnsupportedOperationException.class, tickManager::isFrozen);
-        assertThrows(UnsupportedOperationException.class, tickManager::getTickRate);
+        final net.minecraft.server.ServerTickRateManager nmsTickRate = new net.minecraft.server.ServerTickRateManager(null);
+        final org.bukkit.ServerTickManager tickManager = (org.bukkit.ServerTickManager) ctor.newInstance(nmsTickRate);
+        assertEquals(20.0F, tickManager.getTickRate());
+        assertTrue(tickManager.isRunningNormally());
+        assertTrue(!tickManager.isFrozen());
+        assertTrue(!tickManager.isStepping());
+        assertTrue(!tickManager.isSprinting());
+        assertEquals(0, tickManager.getFrozenTicksToRun());
+        assertTrue(!tickManager.isFrozen(Mockito.mock(org.bukkit.entity.Entity.class)));
+        assertThrows(UnsupportedOperationException.class, () -> tickManager.setTickRate(10.0F));
+        assertThrows(UnsupportedOperationException.class, () -> tickManager.setFrozen(true));
         assertEquals(3L, registry.unattributedUnsupportedApiErrors());
 
         final PlainTextComponentSerializer plain = PlainTextComponentSerializer.plainText();
@@ -251,6 +259,11 @@ class HaybaleDiagnosticsTest {
             DiagnosticsSubCommand.buildDiagnosticsComponent(HaybaleCompatibilityManager.getConfig(), registry)
         );
         assertTrue(diagnostics.contains("unsupportedApi=3"), diagnostics);
+
+        // When compatibility is disabled, read-only getters also revert to strict UnsupportedOperationException
+        HaybaleCompatibilityManager.setConfigForTesting(HaybaleCompatibilityConfig.strictFallback());
+        assertThrows(UnsupportedOperationException.class, tickManager::isFrozen);
+        assertEquals(4L, registry.unattributedUnsupportedApiErrors());
 
         // When recordRuntimeFailures is disabled, telemetry becomes a no-op while exceptions remain untouched
         HaybaleCompatibilityManager.setConfigForTesting(new HaybaleCompatibilityConfig(
@@ -265,8 +278,8 @@ class HaybaleDiagnosticsTest {
             false,
             10
         ));
-        assertThrows(UnsupportedOperationException.class, tickManager::isRunningNormally);
-        assertEquals(3L, registry.unattributedUnsupportedApiErrors());
+        assertThrows(UnsupportedOperationException.class, () -> tickManager.stepGameIfFrozen(1));
+        assertEquals(4L, registry.unattributedUnsupportedApiErrors());
     }
 
     @Test
@@ -323,38 +336,41 @@ class HaybaleDiagnosticsTest {
         registry.recordPluginLegacyTask("LegacyPlugin", true);
         registry.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.LEGACY_TELEPORT_ASYNC, "LegacyPlugin");
         registry.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS, "LegacyPlugin");
+        registry.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.ENTITY_COMMAND_DISPATCH, "LegacyPlugin");
         registry.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND);
 
         final String report = DiagnosticsSubCommand.buildPlainTextReport(config, registry);
         assertTrue(report.contains("=== Haybale Diagnostics Report ==="), report);
-        assertTrue(report.contains("bridges: teleportAsync=true, worldTimeWeather=true, worldSettings=true, consoleCmd=true, offRegionTps=true"), report);
+        assertTrue(report.contains("bridges: teleportAsync=true, worldTimeWeather=true, worldSettings=true, consoleCmd=true, entityCmd=true, offRegionTps=true"), report);
         assertTrue(report.contains("--- Bridge Usage ---"), report);
-        assertTrue(report.contains("total=5 (asyncTasks=1, syncTasks=1, teleportAsync=1, worldTimeWeather=0, worldSettings=1, consoleCmd=1, offRegionTps=0)"), report);
-        assertTrue(report.contains("LegacyPlugin (2.0) [EXPERIMENTAL_APPROVED] declaredFolia=false bridgeHits=4 (async=1, sync=1, tp=1, timeWeather=0, worldSettings=1, consoleCmd=0, tps=0)"), report);
+        assertTrue(report.contains("total=6 (asyncTasks=1, syncTasks=1, teleportAsync=1, worldTimeWeather=0, worldSettings=1, consoleCmd=1, entityCmd=1, offRegionTps=0)"), report);
+        assertTrue(report.contains("LegacyPlugin (2.0) [EXPERIMENTAL_APPROVED] declaredFolia=false bridgeHits=5 (async=1, sync=1, tp=1, timeWeather=0, worldSettings=1, consoleCmd=0, entityCmd=1, tps=0)"), report);
         assertTrue(report.contains("CraftServer#unloadWorld"), report);
 
         final String inspect = PlainTextComponentSerializer.plainText().serialize(
             CompatibilitySubCommand.buildInspectComponent("LegacyPlugin", registry)
         );
-        assertTrue(inspect.contains("Bridge Hits: total=4 (async=1, sync=1, tp=1, timeWeather=0, worldSettings=1, consoleCmd=0, tps=0)"), inspect);
+        assertTrue(inspect.contains("Bridge Hits: total=5 (async=1, sync=1, tp=1, timeWeather=0, worldSettings=1, consoleCmd=0, entityCmd=1, tps=0)"), inspect);
 
         final String diagnostics = PlainTextComponentSerializer.plainText().serialize(
             DiagnosticsSubCommand.buildDiagnosticsComponent(config, registry)
         );
-        assertTrue(diagnostics.contains("Bridge Hits: total=5"), diagnostics);
+        assertTrue(diagnostics.contains("Bridge Hits: total=6"), diagnostics);
         assertTrue(diagnostics.contains("Top Bridged Plugins:"), diagnostics);
-        assertTrue(diagnostics.contains("LegacyPlugin: total=4 (async=1, sync=1, tp=1, worldSettings=1)"), diagnostics);
+        assertTrue(diagnostics.contains("LegacyPlugin: total=5 (async=1, sync=1, tp=1, worldSettings=1, entityCmd=1)"), diagnostics);
 
         // Verify JSON diagnostics report produces valid structured JSON
         final String jsonReport = DiagnosticsSubCommand.buildJsonReport(config, registry);
         final com.google.gson.JsonObject parsed = com.google.gson.JsonParser.parseString(jsonReport).getAsJsonObject();
-        assertEquals(5L, parsed.getAsJsonObject("bridgeUsage").get("total").getAsLong());
+        assertEquals(6L, parsed.getAsJsonObject("bridgeUsage").get("total").getAsLong());
+        assertEquals(1L, parsed.getAsJsonObject("bridgeUsage").get("entityCmd").getAsLong());
         assertEquals(1L, parsed.getAsJsonObject("failureTotals").get("total").getAsLong());
         final com.google.gson.JsonObject pluginJson = parsed.getAsJsonArray("plugins").get(0).getAsJsonObject();
         assertEquals("LegacyPlugin", pluginJson.get("name").getAsString());
-        assertEquals(4L, pluginJson.getAsJsonObject("bridgeHits").get("total").getAsLong());
+        assertEquals(5L, pluginJson.getAsJsonObject("bridgeHits").get("total").getAsLong());
         assertEquals(1L, pluginJson.getAsJsonObject("bridgeHits").get("teleportAsync").getAsLong());
         assertEquals(1L, pluginJson.getAsJsonObject("bridgeHits").get("worldSettings").getAsLong());
+        assertEquals(1L, pluginJson.getAsJsonObject("bridgeHits").get("entityCmd").getAsLong());
 
         final java.nio.file.Path writtenJson = DiagnosticsSubCommand.writeDiagnosticsReport(tempDir.resolve("logs"), jsonReport, ".json");
         assertTrue(java.nio.file.Files.exists(writtenJson));

@@ -255,6 +255,54 @@ class HaybaleApiCompatibilityTest {
         }
     }
 
+    @Test
+    void testEntityCommandDispatchBridgeAndReadOnlyTickManagerPolicy() {
+        final HaybaleCompatibilityConfig previous = HaybaleCompatibilityManager.getConfig();
+        HaybaleCompatibilityManager.getRegistry().resetBridgeHits();
+        try {
+            final java.util.List<java.util.function.Consumer<net.minecraft.world.entity.Entity>> scheduled = new java.util.ArrayList<>();
+            final java.util.function.Consumer<net.minecraft.world.entity.Entity> task = e -> { };
+
+            HaybaleCompatibilityManager.setConfigForTesting(HaybaleCompatibilityConfig.defaults());
+            assertTrue(HaybaleCompatibilityManager.shouldBridgeReadOnlyTickManager());
+
+            // On owning entity tick thread or before TickRegions starts -> never bridges
+            assertFalse(HaybaleCompatibilityManager.tryDispatchEntityCommand(task, true, true, c -> {
+                scheduled.add(c);
+                return true;
+            }));
+            assertFalse(HaybaleCompatibilityManager.tryDispatchEntityCommand(task, false, false, c -> {
+                scheduled.add(c);
+                return true;
+            }));
+            assertTrue(scheduled.isEmpty());
+
+            // Off-region when active -> schedules and records ENTITY_COMMAND_DISPATCH hit
+            assertTrue(HaybaleCompatibilityManager.tryDispatchEntityCommand(task, false, true, c -> {
+                scheduled.add(c);
+                return true;
+            }));
+            assertEquals(1, scheduled.size());
+            assertEquals(1L, HaybaleCompatibilityManager.getRegistry().bridgeHits(HaybaleCompatibilityRegistry.BridgeType.ENTITY_COMMAND_DISPATCH));
+
+            // Retired entity (scheduler returns false) -> returns false and does not record a hit
+            assertFalse(HaybaleCompatibilityManager.tryDispatchEntityCommand(task, false, true, c -> false));
+            assertEquals(1L, HaybaleCompatibilityManager.getRegistry().bridgeHits(HaybaleCompatibilityRegistry.BridgeType.ENTITY_COMMAND_DISPATCH));
+
+            // Disabled config -> never bridges and read-only TickManager bridge turns off
+            HaybaleCompatibilityManager.setConfigForTesting(HaybaleCompatibilityConfig.strictFallback());
+            assertFalse(HaybaleCompatibilityManager.shouldBridgeReadOnlyTickManager());
+            assertFalse(HaybaleCompatibilityManager.tryDispatchEntityCommand(task, false, true, c -> {
+                scheduled.add(c);
+                return true;
+            }));
+            assertEquals(1, scheduled.size());
+        } finally {
+            HaybaleCompatibilityManager.setConfigForTesting(previous);
+            HaybaleCompatibilityManager.getRegistry().resetBridgeHits();
+        }
+    }
+
     private static Server getBukkitServerField() throws Exception {
         final Field field = Bukkit.class.getDeclaredField("server");
         field.setAccessible(true);

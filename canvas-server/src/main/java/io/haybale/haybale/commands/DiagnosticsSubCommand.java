@@ -202,6 +202,7 @@ public final class DiagnosticsSubCommand implements HaybaleSubCommand {
             .append(", worldTimeWeather=").append(config.globalWorldTimeWeatherBridge())
             .append(", worldSettings=").append(config.globalWorldSettingsBridge())
             .append(", consoleCmd=").append(config.globalConsoleCommandDispatchBridge())
+            .append(", entityCmd=").append(config.entityCommandDispatchBridge())
             .append(", offRegionTps=").append(config.offRegionTpsFallbackBridge()).append('\n');
         if (config.hasBridgePluginOverrides()) {
             sb.append("bridgePluginOverrides: ").append(config.bridgePluginOverrides()).append('\n');
@@ -217,6 +218,7 @@ public final class DiagnosticsSubCommand implements HaybaleSubCommand {
             .append(", worldTimeWeather=").append(registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_TIME_WEATHER))
             .append(", worldSettings=").append(registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS))
             .append(", consoleCmd=").append(registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND))
+            .append(", entityCmd=").append(registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.ENTITY_COMMAND_DISPATCH))
             .append(", offRegionTps=").append(registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.OFF_REGION_TPS_FALLBACK))
             .append(")\n");
         sb.append('\n');
@@ -241,6 +243,7 @@ public final class DiagnosticsSubCommand implements HaybaleSubCommand {
                 .append(", timeWeather=").append(record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_TIME_WEATHER))
                 .append(", worldSettings=").append(record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS))
                 .append(", consoleCmd=").append(record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND))
+                .append(", entityCmd=").append(record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.ENTITY_COMMAND_DISPATCH))
                 .append(", tps=").append(record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.OFF_REGION_TPS_FALLBACK)).append(')')
                 .append(" failures=").append(record.totalFailures())
                 .append(" (thread=").append(record.threadViolations())
@@ -336,6 +339,7 @@ public final class DiagnosticsSubCommand implements HaybaleSubCommand {
         bridgesObj.addProperty("worldTimeWeather", config.globalWorldTimeWeatherBridge());
         bridgesObj.addProperty("worldSettings", config.globalWorldSettingsBridge());
         bridgesObj.addProperty("consoleCmd", config.globalConsoleCommandDispatchBridge());
+        bridgesObj.addProperty("entityCmd", config.entityCommandDispatchBridge());
         bridgesObj.addProperty("offRegionTps", config.offRegionTpsFallbackBridge());
         policyObj.add("bridges", bridgesObj);
 
@@ -360,6 +364,7 @@ public final class DiagnosticsSubCommand implements HaybaleSubCommand {
         usageObj.addProperty("worldTimeWeather", registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_TIME_WEATHER));
         usageObj.addProperty("worldSettings", registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS));
         usageObj.addProperty("consoleCmd", registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND));
+        usageObj.addProperty("entityCmd", registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.ENTITY_COMMAND_DISPATCH));
         usageObj.addProperty("offRegionTps", registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.OFF_REGION_TPS_FALLBACK));
         root.add("bridgeUsage", usageObj);
 
@@ -391,6 +396,7 @@ public final class DiagnosticsSubCommand implements HaybaleSubCommand {
             pBridges.addProperty("worldTimeWeather", record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_TIME_WEATHER));
             pBridges.addProperty("worldSettings", record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS));
             pBridges.addProperty("consoleCmd", record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND));
+            pBridges.addProperty("entityCmd", record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.ENTITY_COMMAND_DISPATCH));
             pBridges.addProperty("offRegionTps", record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.OFF_REGION_TPS_FALLBACK));
             pluginObj.add("bridgeHits", pBridges);
 
@@ -489,6 +495,7 @@ public final class DiagnosticsSubCommand implements HaybaleSubCommand {
                     + ", timeWeather=" + registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_TIME_WEATHER)
                     + ", worldSettings=" + registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS)
                     + ", consoleCmd=" + registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND)
+                    + ", entityCmd=" + registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.ENTITY_COMMAND_DISPATCH)
                     + ", tps=" + registry.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.OFF_REGION_TPS_FALLBACK) + ")",
                 INFORMATION
             ))
@@ -550,6 +557,7 @@ public final class DiagnosticsSubCommand implements HaybaleSubCommand {
         appendIfNonZero(sb, "timeWeather", record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_TIME_WEATHER));
         appendIfNonZero(sb, "worldSettings", record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS));
         appendIfNonZero(sb, "consoleCmd", record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND));
+        appendIfNonZero(sb, "entityCmd", record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.ENTITY_COMMAND_DISPATCH));
         appendIfNonZero(sb, "tps", record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.OFF_REGION_TPS_FALLBACK));
         return sb.toString();
     }

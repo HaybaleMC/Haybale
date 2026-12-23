@@ -8,6 +8,9 @@ Release tags follow Paper's format: `v<mcVersion>-<build>` (for example, `v26.3-
 
 ## [Unreleased]
 
+- **Entity / Player Command Dispatch Bridge:** Off-region and async `Bukkit#dispatchCommand(Entity, ...)` and `Player#performCommand(...)` calls now schedule safely onto Folia's `EntityScheduler` (`compatibility.bridges.entity-command-dispatch`, default `true`, zero overhead on the owning region thread) with per-plugin `entityCmd` attribution.
+- **Read-Only `ServerTickManager` Compatibility:** Read-only `Bukkit#getServerTickManager()` getters (`getTickRate`, `isRunningNormally`, `isFrozen`, `isStepping`, `isSprinting`, `getFrozenTicksToRun`, `isFrozen(Entity)`) now return safe read-only tick state whenever compatibility is enabled, while mutators remain strictly rejected and attributed.
+- **Force-Loaded Chunk Global-Tick Bridge:** Expanded `global-world-settings` to dispatch off-global `CraftWorld#setChunkForceLoaded` calls onto the global tick thread via `RegionizedServer#addTask`.
 - **Safe Performance Defaults:** Enabled 7 vanilla-safe Canvas optimizations by default in new `config/canvas-server.yml` and `config/canvas-worlds.yml` files (`fluid-post-processing-algorithm: FILTERED`, `strip-lore-from-entity-items`, `alternative-player-list-tick`, `purpur-alternative-keepalive`, `enable-suffocation-optimization`, `cactus-check-survival-before-growth`, and `item-entities-wait-two-seconds-for-merge-check-always`).
 - **Upstream Canvas Sync (`dev/26.4`):** Merged upstream `CraftCanvasMC/Canvas` `6599bbd2` (Paper `28342c2c`, random teleport rewrite, vanilla above-world teleport behavior).
 - **Minecraft 26.4.1 Update (`dev/26.4`):** Synced upstream `CraftCanvasMC/Canvas` `dc241583` (`mcVersion = 26.4.1`, Paper `2e86cf03`) and refreshed `0006` / `0008` feature patches.

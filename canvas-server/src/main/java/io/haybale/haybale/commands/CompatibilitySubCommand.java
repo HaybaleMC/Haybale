@@ -182,6 +182,7 @@ public final class CompatibilitySubCommand implements HaybaleSubCommand {
                     + ", worldTimeWeather=" + config.globalWorldTimeWeatherBridge()
                     + ", worldSettings=" + config.globalWorldSettingsBridge()
                     + ", consoleCmd=" + config.globalConsoleCommandDispatchBridge()
+                    + ", entityCmd=" + config.entityCommandDispatchBridge()
                     + ", offRegionTps=" + config.offRegionTpsFallbackBridge()
                     + overrideSummary,
                 INFORMATION
@@ -320,6 +321,7 @@ public final class CompatibilitySubCommand implements HaybaleSubCommand {
                     + ", timeWeather=" + record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_TIME_WEATHER)
                     + ", worldSettings=" + record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS)
                     + ", consoleCmd=" + record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND)
+                    + ", entityCmd=" + record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.ENTITY_COMMAND_DISPATCH)
                     + ", tps=" + record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.OFF_REGION_TPS_FALLBACK) + ")",
                 INFORMATION
             ))
