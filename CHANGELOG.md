@@ -8,6 +8,11 @@ Release tags follow Paper's format: `v<mcVersion>-<build>` (for example, `v26.3-
 
 ## [Unreleased]
 
+---
+
+## [26.3-9] - 2026-12-23
+
+### Changed
 - **Safe Performance Defaults:** Enabled 7 vanilla-safe Canvas optimizations by default in new `config/canvas-server.yml` and `config/canvas-worlds.yml` files (`fluid-post-processing-algorithm: FILTERED`, `strip-lore-from-entity-items`, `alternative-player-list-tick`, `purpur-alternative-keepalive`, `enable-suffocation-optimization`, `cactus-check-survival-before-growth`, and `item-entities-wait-two-seconds-for-merge-check-always`).
 
 ---
