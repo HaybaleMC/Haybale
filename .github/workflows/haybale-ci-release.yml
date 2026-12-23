@@ -87,6 +87,22 @@ jobs:
               echo "prerelease=false" >> "$GITHUB_OUTPUT"
               echo "make_latest=true" >> "$GITHUB_OUTPUT"
             fi
+            CHANGELOG_SECTION="$(awk -v ver="${VERSION}" '
+              index($0, "## [" ver "]") == 1 { found=1; next }
+              found && /^---$/ { exit }
+              found && /^## \[/ { exit }
+              found { print }
+            ' CHANGELOG.md | sed -e '/./,$!d')"
+            {
+              echo "body<<EOF_BODY"
+              if [ -n "${CHANGELOG_SECTION}" ]; then
+                echo "${CHANGELOG_SECTION}"
+                echo ""
+              fi
+              echo "---"
+              echo "**Downloads:** https://haybalemc.github.io/downloads/ · **Docs:** https://haybalemc.github.io/docs/ · **Verify:** \`sha256sum -c haybale-${VERSION}.jar.sha256\`"
+              echo "EOF_BODY"
+            } >> "$GITHUB_OUTPUT"
           elif [[ "${GITHUB_EVENT_NAME}" == "push" && "${GITHUB_REF}" == refs/heads/dev/* ]]; then
             MC_VERSION="$(grep -E '^[[:space:]]*mcVersion[[:space:]]*=' gradle.properties | head -n 1 | cut -d= -f2 | tr -d '[:space:]')"
             TAG="v${MC_VERSION}-dev"
