@@ -8,6 +8,11 @@ Release tags follow Paper's format: `v<mcVersion>-<build>` (for example, `v26.3-
 
 ## [Unreleased]
 
+### Added
+- **Entity / Player Command Dispatch Bridge:** Off-region and async `Bukkit#dispatchCommand(Entity, ...)` and `Player#performCommand(...)` calls now schedule safely onto Folia's `EntityScheduler` (`compatibility.bridges.entity-command-dispatch`, default `true`, zero overhead on the owning region thread) with per-plugin `entityCmd` attribution.
+- **Read-Only `ServerTickManager` Compatibility:** Read-only `Bukkit#getServerTickManager()` getters (`getTickRate`, `isRunningNormally`, `isFrozen`, `isStepping`, `isSprinting`, `getFrozenTicksToRun`, `isFrozen(Entity)`) now return safe read-only tick state whenever compatibility is enabled, while mutators remain strictly rejected and attributed.
+- **Force-Loaded Chunk Global-Tick Bridge:** Expanded `global-world-settings` to dispatch off-global `CraftWorld#setChunkForceLoaded` calls onto the global tick thread via `RegionizedServer#addTask`.
+
 ---
 
 ## [26.3-9] - 2026-12-23

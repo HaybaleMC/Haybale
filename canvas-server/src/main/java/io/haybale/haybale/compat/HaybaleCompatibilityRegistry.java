@@ -38,6 +38,7 @@ public final class HaybaleCompatibilityRegistry {
         GLOBAL_WORLD_TIME_WEATHER,
         GLOBAL_WORLD_SETTINGS,
         GLOBAL_CONSOLE_COMMAND,
+        ENTITY_COMMAND_DISPATCH,
         OFF_REGION_TPS_FALLBACK
     }
 

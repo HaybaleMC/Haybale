@@ -1,0 +1,107 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: realpeyaj <princejohnguadz271@gmail.com>
+Date: Wed, 23 Dec 2026 17:39:04 +0800
+Subject: [PATCH] HB-05 Entity Command Dispatch, Read-Only TickManager, and
+ Force-Load Bridge
+
+
+diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServer.java b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
+index 2377d6f63f85b02f12cc8aa629488363d9765d31..e7fe66d93b278bc1ea4bc6f513d88a92333ebc51 100644
+--- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
++++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
+@@ -918,6 +918,13 @@ public final class CraftServer implements Server {
+             && io.haybale.haybale.compat.HaybaleCompatibilityManager.tryDispatchConsoleCommandToGlobalTick(() -> this.dispatchCommand(rawSender, commandLine))) {
+             return true;
+         }
++        if (rawSender instanceof org.bukkit.craftbukkit.entity.CraftEntity craftEntity
++            && io.haybale.haybale.compat.HaybaleCompatibilityManager.canDispatchEntityCommand(craftEntity.getHandleRaw())) {
++            return io.haybale.haybale.compat.HaybaleCompatibilityManager.dispatchEntityCommand(
++                craftEntity,
++                nmsEntity -> this.dispatchCommand(nmsEntity.getBukkitEntity(), commandLine)
++            );
++        }
+         // Haybale end - HB-05
+         org.spigotmc.AsyncCatcher.catchOp("Command Dispatched Async: " + commandLine); // Spigot // Paper - Include command in error message
+         // Folia & Haybale start - region threading (HB-05: support BlockCommandSender, ProxiedCommandSender, RemoteConsoleCommandSender with strict ownership checks)
+diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServerTickManager.java b/src/main/java/org/bukkit/craftbukkit/CraftServerTickManager.java
+index ff4680dcb1be3e765fab8af09e8d1c9655304792..689163ed60b71595580c1eda89ccf3821292d9b6 100644
+--- a/src/main/java/org/bukkit/craftbukkit/CraftServerTickManager.java
++++ b/src/main/java/org/bukkit/craftbukkit/CraftServerTickManager.java
+@@ -21,26 +21,41 @@ final class CraftServerTickManager implements ServerTickManager {
+ 
+     @Override
+     public boolean isRunningNormally() {
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.shouldBridgeReadOnlyTickManager()) { // Haybale - HB-05 - read-only ServerTickManager bridge
++            return this.manager.runsNormally();
++        }
+         throw unsupported("isRunningNormally"); // Canvas - region threading // Haybale - HB-06 - failure diagnostics
+     }
+ 
+     @Override
+     public boolean isStepping() {
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.shouldBridgeReadOnlyTickManager()) { // Haybale - HB-05 - read-only ServerTickManager bridge
++            return this.manager.isSteppingForward();
++        }
+         throw unsupported("isStepping"); // Canvas - region threading // Haybale - HB-06 - failure diagnostics
+     }
+ 
+     @Override
+     public boolean isSprinting() {
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.shouldBridgeReadOnlyTickManager()) { // Haybale - HB-05 - read-only ServerTickManager bridge
++            return this.manager.isSprinting();
++        }
+         throw unsupported("isSprinting"); // Canvas - region threading // Haybale - HB-06 - failure diagnostics
+     }
+ 
+     @Override
+     public boolean isFrozen() {
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.shouldBridgeReadOnlyTickManager()) { // Haybale - HB-05 - read-only ServerTickManager bridge
++            return this.manager.isFrozen();
++        }
+         throw unsupported("isFrozen"); // Canvas - region threading // Haybale - HB-06 - failure diagnostics
+     }
+ 
+     @Override
+     public float getTickRate() {
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.shouldBridgeReadOnlyTickManager()) { // Haybale - HB-05 - read-only ServerTickManager bridge
++            return this.manager.tickrate();
++        }
+         throw unsupported("getTickRate"); // Canvas - region threading // Haybale - HB-06 - failure diagnostics
+     }
+ 
+@@ -76,11 +91,18 @@ final class CraftServerTickManager implements ServerTickManager {
+ 
+     @Override
+     public boolean isFrozen(final Entity entity) {
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.shouldBridgeReadOnlyTickManager()) { // Haybale - HB-05 - read-only ServerTickManager bridge
++            Preconditions.checkArgument(entity != null, "The given entity must not be null");
++            return false;
++        }
+         throw unsupported("isFrozen"); // Canvas - region threading // Haybale - HB-06 - failure diagnostics
+     }
+ 
+     @Override
+     public int getFrozenTicksToRun() {
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.shouldBridgeReadOnlyTickManager()) { // Haybale - HB-05 - read-only ServerTickManager bridge
++            return this.manager.frozenTicksToRun();
++        }
+         throw unsupported("getFrozenTicksToRun"); // Canvas - region threading // Haybale - HB-06 - failure diagnostics
+     }
+ }
+diff --git a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
+index b12470bd33e063b9ed1639761780be0e099e48b1..c81c7c1f99a82be1067e6988c73bbe8daf1bccca 100644
+--- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
++++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
+@@ -647,6 +647,12 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+ 
+     @Override
+     public void setChunkForceLoaded(int x, int z, boolean forced) {
++        // Haybale start - HB-05 - safe global-tick dispatch for legacy world settings setters
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.canDispatchWorldSettingsToGlobalTick()
++            && io.haybale.haybale.compat.HaybaleCompatibilityManager.tryDispatchWorldSettingsToGlobalTick(() -> this.setChunkForceLoaded(x, z, forced))) {
++            return;
++        }
++        // Haybale end - HB-05
+         io.papermc.paper.threadedregions.RegionizedServer.ensureGlobalTickThread("Cannot modify force-loaded chunks off global region"); // Folia - region threading
+         warnUnsafeChunk("forceloading a faraway chunk", x, z); // Paper
+         this.getHandle().setChunkForced(x, z, forced);
