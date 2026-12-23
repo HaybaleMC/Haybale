@@ -3,8 +3,6 @@ name: Haybale CI & Release
 on:
   push:
     branches:
-      - main
-      - "ver/*"
       - "dev/*"
     tags:
       - "v*"
@@ -15,8 +13,13 @@ on:
       - "dev/*"
     paths-ignore:
       - "**.md"
+      - "docs/**"
+      - "assets/**"
       - ".github/ISSUE_TEMPLATE/**"
       - ".github/PULL_REQUEST_TEMPLATE.md"
+      - ".github/workflows/upstream-sync.yml"
+      - ".gitignore"
+      - ".gitattributes"
 
 permissions:
   contents: read
@@ -49,12 +52,12 @@ jobs:
             echo "run_build=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          NON_DOC="$(echo "$CHANGED" | grep -Ev '(\.md$|^\.github/ISSUE_TEMPLATE/|^\.github/PULL_REQUEST_TEMPLATE\.md$)' || true)"
+          NON_DOC="$(echo "$CHANGED" | grep -Ev '(\.md$|^docs/|^assets/|^\.github/ISSUE_TEMPLATE/|^\.github/PULL_REQUEST_TEMPLATE\.md$|^\.github/workflows/upstream-sync\.yml$|^\.gitignore$|^\.gitattributes$)' || true)"
           if [ -n "$NON_DOC" ]; then
             echo "run_build=true" >> "$GITHUB_OUTPUT"
           else
             echo "run_build=false" >> "$GITHUB_OUTPUT"
-            echo "Docs-only commit detected — skipping heavy Gradle build and server boot."
+            echo "Non-server commit detected — skipping heavy Gradle build and server boot."
           fi
 
       - name: Configure release build metadata
