@@ -1,7 +1,6 @@
 <div align="center">
-  <img src="./assets/Haybale.svg" alt="Haybale" width="190" />
-  <h1>Haybale</h1>
-  <p>A region-threaded Minecraft server fork of <a href="https://github.com/CraftCanvasMC/Canvas">Canvas</a> that brings practical Paper/Bukkit plugin compatibility without weakening thread safety.</p>
+  <img src="./assets/Haybale.webp" alt="Haybale — A region-threaded Minecraft server fork of Canvas that brings practical Paper/Bukkit plugin compatibility without weakening thread safety." width="100%" />
+  <br /><br />
   <p>
     <a href="https://haybalemc.github.io/">Website</a> ·
     <a href="https://haybalemc.github.io/downloads/">Downloads</a> ·
