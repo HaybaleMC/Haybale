@@ -8,6 +8,10 @@ Release tags follow Paper's format: `v<mcVersion>-<build>` (for example, `v26.3-
 
 ## [Unreleased]
 
+---
+
+## [26.3-10] - 2026-12-23
+
 ### Added
 - **Entity / Player Command Dispatch Bridge:** Off-region and async `Bukkit#dispatchCommand(Entity, ...)` and `Player#performCommand(...)` calls now schedule safely onto Folia's `EntityScheduler` (`compatibility.bridges.entity-command-dispatch`, default `true`, zero overhead on the owning region thread) with per-plugin `entityCmd` attribution.
 - **Read-Only `ServerTickManager` Compatibility:** Read-only `Bukkit#getServerTickManager()` getters (`getTickRate`, `isRunningNormally`, `isFrozen`, `isStepping`, `isSprinting`, `getFrozenTicksToRun`, `isFrozen(Entity)`) now return safe read-only tick state whenever compatibility is enabled, while mutators remain strictly rejected and attributed.
