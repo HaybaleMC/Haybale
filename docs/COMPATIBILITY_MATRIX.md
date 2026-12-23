@@ -17,8 +17,8 @@ Haybale includes two test plugins and headless Paperclip runners:
   6. `T07_LEGACY_ASYNC_BRIDGE_AND_CANCEL`: Legacy `BukkitScheduler` async tasks run on `FoliaAsyncScheduler` and cancel cleanly.
   7. `T08_LEGACY_SYNC_CALLER_REGION_POLICY`: Off-region sync tasks fail under `CALLER_REGION_OR_REJECT`; on-region sync tasks run on the caller's region.
   8. `T09_EVENT_EXECUTION_AND_EXCEPTION_HANDLING`: Event exceptions are tracked under the plugin without crashing the region.
-  9. `T10_PAPER_API_AND_HAYBALE_COMMANDS`: Off-region `getTPS()`, `getAverageTickTime()`, and `getTickTimes()`, world metadata, timed `PermissionAttachment`, off-global `setPVP` bridge + hit counters, and `/haybale` subcommands.
-  10. `T10B_UNSUPPORTED_API_ATTRIBUTION_AND_CLEAR`: Tracks `UNSUPPORTED_API` on `unloadWorld`, `reload`, `reloadData`, `CraftServerTickManager`, and `getTickableTileEntityCount`, then checks `/haybale compatibility clear` and the startup summary log.
+  9. `T10_PAPER_API_AND_HAYBALE_COMMANDS`: Off-region `getTPS()`, `getAverageTickTime()`, and `getTickTimes()`, world metadata, timed `PermissionAttachment`, off-global `setPVP`/`setGameRule`/`setChunkForceLoaded` bridges, off-region `dispatchCommand(Entity, ...)`, read-only `ServerTickManager` getters, bridge hit counters, and `/haybale` subcommands.
+  10. `T10B_UNSUPPORTED_API_ATTRIBUTION_AND_CLEAR`: Tracks `UNSUPPORTED_API` on `unloadWorld`, `reload`, `reloadData`, `CraftServerTickManager` mutators, and `getTickableTileEntityCount`, then checks `/haybale compatibility clear` and the startup summary log.
   11. `T10C_GLOBAL_TICK_TIME_AND_WEATHER_BRIDGE`: Off-global `setTime`, `setStorm`, and `setWeatherDuration` run on the global tick thread while invalid args (`setFullTime(-1L)`) still fail right away.
   12. `T11_PLUGIN_DISABLE_AND_SHUTDOWN`: Clean plugin disable and exit code `0`.
 
@@ -60,6 +60,11 @@ powershell -ExecutionPolicy Bypass -File .\scripts\run-integration-tests.ps1
 | **Multiverse-Inventories `5.3.7`** | Unmarked Paper/Spigot (`folia-supported: false`) | `26.3-6` | **EXPERIMENTAL_WORKING** | Enabled cleanly under `ALLOW_UNMARKED` (`0` errors). |
 | **Simple Voice Chat `2.6.27`** | Native Folia | `alpha.5`, `26.3-3` | **VERIFIED_COMPATIBLE** | Hooked PlaceholderAPI + ViaVersion, started on `0.0.0.0:24454`, completed live handshakes with `0` errors. |
 | **FancyHolograms `3.0.0-SNAPSHOT.95`** | Native Paper/Folia dev build | `alpha.5`, `26.3-3` | **VERIFIED_COMPATIBLE** | Tested `/hologram create`, `move_here`, `text_shadow`, `add_line`, `remove_line`, and restart persistence with `0` errors. |
+| **[Worlds](https://modrinth.com/plugin/worlds-1)** | Native Folia/Paper | `26.3-9` | **VERIFIED_COMPATIBLE** | Multi-world management verified on live `26.3` UHC server (`0` errors). Recommended Multiverse-Core replacement. |
+| **WorldGuard** | Native Paper/Folia | `26.3-9` | **VERIFIED_COMPATIBLE** | Region protection verified on live `26.3` server (`0` errors). |
+| **FastAsyncWorldEdit** *(Folia build)* | Native Folia | `26.3-9` | **VERIFIED_COMPATIBLE** | Verified on live `26.3` server (`0` errors). Use the Folia build (not the Paper build). |
+| **SimpleUHC** | Native Paper/Folia | `26.3-9` | **VERIFIED_COMPATIBLE** | Live UHC gameplay verified on `26.3` (`0` errors). |
+| **Void `2.9.0`** | Native Paper/Folia | `26.3-9` | **VERIFIED_COMPATIBLE** | Verified on live `26.3` server (`0` errors). |
 | **Essentials `2.22.0`** *(standard)* | Unmarked Paper/Spigot (`folia-supported: false`) | `alpha.5`, `26.3-2`, `26.3-3` | **EXPERIMENTAL_WORKING** | Works out of the box (`0` errors on `/gmc`, `/gms`, death/respawn, `/time day`, `/time night`, `/warp`, `/back`, `/fly`, `/flyspeed`, `/vanish`, `/invsee`, `/kit`, `/enderchest`, `/heal`, `/feed`, `/tps`). Still to test: cross-world/far-region `/warp`, `/home`, `/tpa`, `/weather`, and Vault economy. |
 | **FastAsyncWorldEdit `2.16.3+44adc13`** *(Paper build)* | Paper NMS (`v26_3`) | `alpha.2` | **KNOWN_INCOMPATIBLE (Paper Build)** | Fails on `//wand` with `NoSuchFieldError: MinecraftServer.currentTick`. Needs a Folia build of WorldEdit/FAWE. |
 | **Multiverse-Core `5.8.2`–`5.8.3`** | Single-threaded Paper/Spigot | `alpha.2`, `26.3-4` | **KNOWN_INCOMPATIBLE** | Crashes on `BlockSafety` cross-region `CraftBlock#getType()` (`TickThread`), fails player `/mv create` on off-global `createWorld()`, and calls unsupported sync `unloadWorld`. Add to `blocked-plugins` and use **[Worlds](https://modrinth.com/plugin/worlds-1)** instead. |
