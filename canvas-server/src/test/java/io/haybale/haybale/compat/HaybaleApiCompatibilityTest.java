@@ -326,6 +326,41 @@ class HaybaleApiCompatibilityTest {
         }
     }
 
+    @Test
+    void testFoliaSchedulerZeroInitialDelayCompatibility() {
+        final HaybaleCompatibilityConfig previous = HaybaleCompatibilityManager.getConfig();
+        try {
+            final FoliaGlobalRegionScheduler globalScheduler = new FoliaGlobalRegionScheduler();
+            final Plugin plugin = Mockito.mock(Plugin.class);
+            Mockito.when(plugin.isEnabled()).thenReturn(true);
+
+            // Enabled: 0L delay clamps to 1L ("next tick"), while negative delays still throw
+            HaybaleCompatibilityManager.setConfigForTesting(HaybaleCompatibilityConfig.defaults());
+            final java.util.concurrent.atomic.AtomicInteger runs = new java.util.concurrent.atomic.AtomicInteger();
+            final ScheduledTask delayed = globalScheduler.runDelayed(plugin, t -> runs.incrementAndGet(), 0L);
+            final ScheduledTask repeating = globalScheduler.runAtFixedRate(plugin, t -> runs.incrementAndGet(), 0L, 1L);
+            assertNotNull(delayed);
+            assertNotNull(repeating);
+            globalScheduler.tick();
+            assertEquals(2, runs.get());
+            repeating.cancel();
+
+            org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> globalScheduler.runDelayed(plugin, t -> { }, -1L));
+            org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> globalScheduler.runAtFixedRate(plugin, t -> { }, -1L, 1L));
+
+            // Disabled: strict Folia behavior (0L throws)
+            HaybaleCompatibilityManager.setConfigForTesting(HaybaleCompatibilityConfig.strictFallback());
+            org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> globalScheduler.runDelayed(plugin, t -> { }, 0L));
+            org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> globalScheduler.runAtFixedRate(plugin, t -> { }, 0L, 1L));
+        } finally {
+            HaybaleCompatibilityManager.setConfigForTesting(previous);
+        }
+    }
+
     private static Server getBukkitServerField() throws Exception {
         final Field field = Bukkit.class.getDeclaredField("server");
         field.setAccessible(true);
