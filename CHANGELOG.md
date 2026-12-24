@@ -8,6 +8,16 @@ Release tags follow Paper's format: `v<mcVersion>-<build>` (for example, `v26.3-
 
 ## [Unreleased]
 
+---
+
+## [26.3-11] - 2026-12-24
+
+### Added
+- **Cross-Region Entity/Player Void Setters Bridge:** Off-region calls to void `Player`/`LivingEntity` setters (`setScoreboard`, `setGameMode`, `setAllowFlight`, `setFlying`, `setHealth`, `setFoodLevel`, `setSaturation`, `setLevel`, `setExp`, `closeInventory`, `saveData`) now schedule safely onto Folia's `EntityScheduler` (`compatibility.bridges.entity-state-bridge`, default `true`, zero overhead on the owning region thread) with per-plugin `entityState` attribution.
+- **Zero-Delay Folia Scheduler Compatibility:** Clamps `0L` initial delay ticks to `1L` ("next tick") in `GlobalRegionScheduler`, `RegionScheduler`, and `EntityScheduler` (`runDelayed` / `runAtFixedRate`) when compatibility is enabled, fixing plugins ported from `BukkitScheduler` (such as `InvSeePlusPlus`) while keeping negative delays strictly rejected.
+- **World Metadata & Potion Mix Global-Tick Bridges:** Expanded `global-world-settings` to safely queue off-global `CraftWorld#setMetadata`, `CraftWorld#removeMetadata`, and `PaperPotionBrewer#resetPotionMixes` onto the global tick thread via `RegionizedServer#addTask`.
+- **Actionable Fix Hints in `/haybale compatibility inspect <plugin>`:** Displays concise plain-English remediation hints when a plugin records runtime failures (Paper NMS errors, cross-region edits, unsupported world lifecycle/reload/tick-rate mutators, or scheduler policy rejections).
+
 ### Changed
 - **Upstream Canvas Sync (`main`):** Merged `CraftCanvasMC/Canvas@46ea08cd` (fixes stale locator bar waypoints after changing worlds, Canvas `#395`).
 
