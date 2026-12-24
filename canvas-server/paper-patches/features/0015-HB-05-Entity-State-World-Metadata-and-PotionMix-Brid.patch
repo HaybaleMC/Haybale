@@ -1,0 +1,219 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: realpeyaj <princejohnguadz271@gmail.com>
+Date: Thu, 24 Dec 2026 13:01:46 +0800
+Subject: [PATCH] HB-05 Entity State, World Metadata, and PotionMix Bridges
+
+
+diff --git a/src/main/java/io/papermc/paper/potion/PaperPotionBrewer.java b/src/main/java/io/papermc/paper/potion/PaperPotionBrewer.java
+index e9efdefbbda05e751fbc068131a8699f6c48e2bc..23fffab0da49d1ee07eaf1b25654318d94a04728 100644
+--- a/src/main/java/io/papermc/paper/potion/PaperPotionBrewer.java
++++ b/src/main/java/io/papermc/paper/potion/PaperPotionBrewer.java
+@@ -49,6 +49,12 @@ public class PaperPotionBrewer implements PotionBrewer {
+ 
+     @Override
+     public void resetPotionMixes() {
++        // Haybale start - HB-05 - safe global-tick dispatch for legacy potion mix reset
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.canDispatchWorldSettingsToGlobalTick()
++            && io.haybale.haybale.compat.HaybaleCompatibilityManager.tryDispatchWorldSettingsToGlobalTick(this::resetPotionMixes)) {
++            return;
++        }
++        // Haybale end - HB-05
+         io.papermc.paper.threadedregions.RegionizedServer.ensureGlobalTickThread("Cannot reset potion mixes async"); // Canvas - region threading
+         final RecipeManager recipeManager = this.server.getRecipeManager();
+         final RegistryAccess registryAccess = this.server.registryAccess();
+diff --git a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
+index c81c7c1f99a82be1067e6988c73bbe8daf1bccca..18c980a17b50d6686132dd7730ddb3d1cf448a95 100644
+--- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
++++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
+@@ -1668,6 +1668,14 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+ 
+     @Override
+     public void setMetadata(String metadataKey, MetadataValue newMetadataValue) {
++        // Haybale start - HB-05 - safe global-tick dispatch for legacy world metadata setters
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.canDispatchWorldSettingsToGlobalTick()) {
++            Preconditions.checkArgument(newMetadataValue != null, "Value cannot be null");
++            if (io.haybale.haybale.compat.HaybaleCompatibilityManager.tryDispatchWorldSettingsToGlobalTick(() -> this.setMetadata(metadataKey, newMetadataValue))) {
++                return;
++            }
++        }
++        // Haybale end - HB-05
+         io.papermc.paper.threadedregions.RegionizedServer.ensureGlobalTickThread("Cannot modify metadata off of the global region"); // Folia - region threading
+         this.server.getWorldMetadata().setMetadata(this, metadataKey, newMetadataValue);
+     }
+@@ -1686,6 +1694,14 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+ 
+     @Override
+     public void removeMetadata(String metadataKey, Plugin owningPlugin) {
++        // Haybale start - HB-05 - safe global-tick dispatch for legacy world metadata setters
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.canDispatchWorldSettingsToGlobalTick()) {
++            Preconditions.checkArgument(owningPlugin != null, "Plugin cannot be null");
++            if (io.haybale.haybale.compat.HaybaleCompatibilityManager.tryDispatchWorldSettingsToGlobalTick(() -> this.removeMetadata(metadataKey, owningPlugin))) {
++                return;
++            }
++        }
++        // Haybale end - HB-05
+         io.papermc.paper.threadedregions.RegionizedServer.ensureGlobalTickThread("Cannot modify metadata off of the global region"); // Folia - region threading
+         this.server.getWorldMetadata().removeMetadata(this, metadataKey, owningPlugin);
+     }
+diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftHumanEntity.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftHumanEntity.java
+index fb2f18f96fb5ed7b24ed4856bbc3d239104e0471..e31f9bedaa2acfa599612f3190253ce9792d09c8 100644
+--- a/src/main/java/org/bukkit/craftbukkit/entity/CraftHumanEntity.java
++++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftHumanEntity.java
+@@ -609,6 +609,12 @@ public class CraftHumanEntity extends CraftLivingEntity implements HumanEntity {
+ 
+     @Override
+     public void closeInventory(org.bukkit.event.inventory.InventoryCloseEvent.Reason reason) {
++        // Haybale start - HB-05 - safe EntityScheduler dispatch for off-region Player void state setters
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.canDispatchEntityState(this.getHandleRaw())) {
++            io.haybale.haybale.compat.HaybaleCompatibilityManager.dispatchEntityState(this, e -> ((CraftHumanEntity) e.getBukkitEntity()).closeInventory(reason));
++            return;
++        }
++        // Haybale end - HB-05
+         this.getHandle().closeContainer(reason);
+     }
+ 
+@@ -848,6 +854,12 @@ public class CraftHumanEntity extends CraftLivingEntity implements HumanEntity {
+ 
+     @Override
+     public void setSaturation(float value) {
++        // Haybale start - HB-05 - safe EntityScheduler dispatch for off-region Player void state setters
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.canDispatchEntityState(this.getHandleRaw())) {
++            io.haybale.haybale.compat.HaybaleCompatibilityManager.dispatchEntityState(this, e -> ((CraftHumanEntity) e.getBukkitEntity()).setSaturation(value));
++            return;
++        }
++        // Haybale end - HB-05
+         this.getHandle().getFoodData().setSaturation(value);
+     }
+ 
+@@ -858,6 +870,12 @@ public class CraftHumanEntity extends CraftLivingEntity implements HumanEntity {
+ 
+     @Override
+     public void setFoodLevel(int value) {
++        // Haybale start - HB-05 - safe EntityScheduler dispatch for off-region Player void state setters
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.canDispatchEntityState(this.getHandleRaw())) {
++            io.haybale.haybale.compat.HaybaleCompatibilityManager.dispatchEntityState(this, e -> ((CraftHumanEntity) e.getBukkitEntity()).setFoodLevel(value));
++            return;
++        }
++        // Haybale end - HB-05
+         this.getHandle().getFoodData().setFoodLevel(value);
+     }
+ 
+diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftLivingEntity.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftLivingEntity.java
+index f4acbeb01fe28e847a74baaef0c671ca1f9613c8..73d44bd1d52aba6c543d17bc616892ff7e40f3cc 100644
+--- a/src/main/java/org/bukkit/craftbukkit/entity/CraftLivingEntity.java
++++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftLivingEntity.java
+@@ -128,6 +128,14 @@ public class CraftLivingEntity extends CraftEntity implements LivingEntity {
+     @Override
+     public void setHealth(double health) {
+         health = (float) health;
++        // Haybale start - HB-05 - safe EntityScheduler dispatch for off-region Entity/Player void state setters
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.canDispatchEntityState(this.getHandleRaw())) {
++            Preconditions.checkArgument(health >= 0, "Health value (%s) must not be negative", health);
++            final double targetHealth = health;
++            io.haybale.haybale.compat.HaybaleCompatibilityManager.dispatchEntityState(this, e -> ((CraftLivingEntity) e.getBukkitEntity()).setHealth(targetHealth));
++            return;
++        }
++        // Haybale end - HB-05
+         // Paper start - Be more informative
+         Preconditions.checkArgument(health >= 0 && health <= this.getMaxHealth(),
+             "Health value (%s) must be between 0 and %s. (attribute base value: %s%s)",
+diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
+index c6866e6983e052de7ad0915551971eeab976ae36..4a0af530b761544a7a5e62d44a8de3a23cd8287d 100644
+--- a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
++++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
+@@ -1402,6 +1402,12 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
+ 
+     @Override
+     public void saveData() {
++        // Haybale start - HB-05 - safe EntityScheduler dispatch for off-region Player void state setters
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.canDispatchEntityState(this.getHandleRaw())) {
++            io.haybale.haybale.compat.HaybaleCompatibilityManager.dispatchEntityState(this, e -> ((CraftPlayer) e.getBukkitEntity()).saveData());
++            return;
++        }
++        // Haybale end - HB-05
+         ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(this.entity, "Cannot save data async"); // Canvas - region guards
+         this.server.getHandle().playerIo.save(this.getHandle());
+     }
+@@ -1762,6 +1768,12 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
+     @Override
+     public void setGameMode(GameMode mode) {
+         Preconditions.checkArgument(mode != null, "GameMode cannot be null");
++        // Haybale start - HB-05 - safe EntityScheduler dispatch for off-region Player void state setters
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.canDispatchEntityState(this.getHandleRaw())) {
++            io.haybale.haybale.compat.HaybaleCompatibilityManager.dispatchEntityState(this, e -> ((CraftPlayer) e.getBukkitEntity()).setGameMode(mode));
++            return;
++        }
++        // Haybale end - HB-05
+         io.canvasmc.canvas.util.TickGuard.guard(this.entity, "Cannot set gamemode async"); // Canvas - region guards
+         if (this.getHandle().connection == null) return;
+ 
+@@ -1834,6 +1846,12 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
+     @Override
+     public void setExp(float exp) {
+         Preconditions.checkArgument(exp >= 0.0 && exp <= 1.0, "Experience progress must be between 0.0 and 1.0 (%s)", exp);
++        // Haybale start - HB-05 - safe EntityScheduler dispatch for off-region Player void state setters
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.canDispatchEntityState(this.getHandleRaw())) {
++            io.haybale.haybale.compat.HaybaleCompatibilityManager.dispatchEntityState(this, e -> ((CraftPlayer) e.getBukkitEntity()).setExp(exp));
++            return;
++        }
++        // Haybale end - HB-05
+         this.getHandle().experienceProgress = exp;
+         this.getHandle().lastSentExp = -1;
+     }
+@@ -1846,6 +1864,12 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
+     @Override
+     public void setLevel(int level) {
+         Preconditions.checkArgument(level >= 0, "Experience level must not be negative (%s)", level);
++        // Haybale start - HB-05 - safe EntityScheduler dispatch for off-region Player void state setters
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.canDispatchEntityState(this.getHandleRaw())) {
++            io.haybale.haybale.compat.HaybaleCompatibilityManager.dispatchEntityState(this, e -> ((CraftPlayer) e.getBukkitEntity()).setLevel(level));
++            return;
++        }
++        // Haybale end - HB-05
+         this.getHandle().setExperienceLevels(level);
+     }
+ 
+@@ -2572,6 +2596,12 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
+ 
+     @Override
+     public void setFlying(boolean value) {
++        // Haybale start - HB-05 - safe EntityScheduler dispatch for off-region Player void state setters
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.canDispatchEntityState(this.getHandleRaw())) {
++            io.haybale.haybale.compat.HaybaleCompatibilityManager.dispatchEntityState(this, e -> ((CraftPlayer) e.getBukkitEntity()).setFlying(value));
++            return;
++        }
++        // Haybale end - HB-05
+         boolean needsUpdate = getHandle().getAbilities().flying != value; // Paper - Only refresh abilities if needed
+         if (!this.getAllowFlight()) {
+             Preconditions.checkArgument(!value, "Player is not allowed to fly (check #getAllowFlight())");
+@@ -2588,6 +2618,12 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
+ 
+     @Override
+     public void setAllowFlight(boolean value) {
++        // Haybale start - HB-05 - safe EntityScheduler dispatch for off-region Player void state setters
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.canDispatchEntityState(this.getHandleRaw())) {
++            io.haybale.haybale.compat.HaybaleCompatibilityManager.dispatchEntityState(this, e -> ((CraftPlayer) e.getBukkitEntity()).setAllowFlight(value));
++            return;
++        }
++        // Haybale end - HB-05
+         if (this.isFlying() && !value) {
+             this.getHandle().getAbilities().flying = false;
+         }
+@@ -2679,10 +2715,16 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
+     @Override
+     public void setScoreboard(Scoreboard scoreboard) {
+         Preconditions.checkArgument(scoreboard != null, "Scoreboard cannot be null");
+-        Preconditions.checkState(this.getHandle().connection != null, "Cannot set scoreboard yet (invalid player connection)");
+         if (!(scoreboard instanceof CraftScoreboard craftScoreboard)) {
+             throw new IllegalArgumentException("Cannot set player scoreboard to an unregistered Scoreboard");
+         }
++        // Haybale start - HB-05 - safe EntityScheduler dispatch for off-region Player void state setters
++        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.canDispatchEntityState(this.getHandleRaw())) {
++            io.haybale.haybale.compat.HaybaleCompatibilityManager.dispatchEntityState(this, e -> ((CraftPlayer) e.getBukkitEntity()).setScoreboard(scoreboard));
++            return;
++        }
++        // Haybale end - HB-05
++        Preconditions.checkState(this.getHandle().connection != null, "Cannot set scoreboard yet (invalid player connection)");
+         ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(getHandle(), "Cannot set player board async"); // Canvas - region threading
+ 
+         this.server.getScoreboardManager().setPlayerBoard(this, craftScoreboard);

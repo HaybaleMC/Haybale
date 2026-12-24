@@ -43,6 +43,7 @@ public record HaybaleCompatibilityConfig(
     boolean globalWorldSettingsBridge,
     boolean globalConsoleCommandDispatchBridge,
     boolean entityCommandDispatchBridge,
+    boolean entityStateBridge,
     boolean offRegionTpsFallbackBridge,
     Map<String, Map<HaybaleCompatibilityRegistry.BridgeType, Boolean>> bridgePluginOverrides,
     boolean recordRuntimeFailures,
@@ -99,12 +100,14 @@ public record HaybaleCompatibilityConfig(
             legacy-teleport-async: true
             # Safely dispatch off-global void World time and weather setters onto the global tick thread.
             global-world-time-weather: true
-            # Safely dispatch off-global void World settings setters (PVP, hardcore, gamerules, force-loaded chunks, spawn limits, ticks per spawns) onto the global tick thread.
+            # Safely dispatch off-global void World settings setters (PVP, hardcore, gamerules, force-loaded chunks, world metadata, potion mixes, spawn limits, ticks per spawns) onto the global tick thread.
             global-world-settings: true
             # Safely queue off-global Bukkit#dispatchCommand(ConsoleCommandSender, ...) calls onto the global tick thread.
             global-console-command-dispatch: true
             # Safely route off-region/async Bukkit#dispatchCommand(Entity, ...) and Player#performCommand(...) calls onto Folia's EntityScheduler.
             entity-command-dispatch: true
+            # Safely route off-region void Player/Entity setters (gamemode, scoreboard, flight, health, food, exp, closeInventory, saveData) onto Folia's EntityScheduler.
+            entity-state-bridge: true
             # Allow off-region Bukkit#getTPS() and getAverageTickTime() to fall back to synchronized global tick metrics.
             off-region-tps-fallback: true
             # Optional per-plugin bridge overrides (case-insensitive plugin names).
@@ -182,6 +185,7 @@ public record HaybaleCompatibilityConfig(
             globalWorldSettingsBridge,
             globalConsoleCommandDispatchBridge,
             globalConsoleCommandDispatchBridge,
+            globalConsoleCommandDispatchBridge,
             offRegionTpsFallbackBridge,
             bridgePluginOverrides,
             recordRuntimeFailures,
@@ -220,6 +224,7 @@ public record HaybaleCompatibilityConfig(
             legacyTeleportAsyncBridge,
             globalWorldTimeWeatherBridge,
             globalWorldSettingsBridge,
+            globalConsoleCommandDispatchBridge,
             globalConsoleCommandDispatchBridge,
             globalConsoleCommandDispatchBridge,
             offRegionTpsFallbackBridge,
@@ -499,6 +504,12 @@ public record HaybaleCompatibilityConfig(
             true,
             "compatibility.bridges.entity-command-dispatch"
         );
+        final boolean entityStateBridge = getBoolean(
+            bridgesMap,
+            "entity-state-bridge",
+            true,
+            "compatibility.bridges.entity-state-bridge"
+        );
         final boolean offRegionTpsFallbackBridge = getBoolean(
             bridgesMap,
             "off-region-tps-fallback",
@@ -537,6 +548,7 @@ public record HaybaleCompatibilityConfig(
             globalWorldSettingsBridge,
             globalConsoleCommandDispatchBridge,
             entityCommandDispatchBridge,
+            entityStateBridge,
             offRegionTpsFallbackBridge,
             bridgePluginOverrides,
             recordFailures,
@@ -621,10 +633,11 @@ public record HaybaleCompatibilityConfig(
             case "global-world-settings" -> HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS;
             case "global-console-command-dispatch" -> HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND;
             case "entity-command-dispatch" -> HaybaleCompatibilityRegistry.BridgeType.ENTITY_COMMAND_DISPATCH;
+            case "entity-state-bridge" -> HaybaleCompatibilityRegistry.BridgeType.ENTITY_STATE_BRIDGE;
             case "off-region-tps-fallback" -> HaybaleCompatibilityRegistry.BridgeType.OFF_REGION_TPS_FALLBACK;
             default -> throw new IllegalArgumentException(
                 "Unknown bridge key '" + key + "' at 'compatibility.bridges.plugin-overrides." + plugin
-                    + "'. Allowed keys: [legacy-teleport-async, global-world-time-weather, global-world-settings, global-console-command-dispatch, entity-command-dispatch, off-region-tps-fallback]"
+                    + "'. Allowed keys: [legacy-teleport-async, global-world-time-weather, global-world-settings, global-console-command-dispatch, entity-command-dispatch, entity-state-bridge, off-region-tps-fallback]"
             );
         };
     }

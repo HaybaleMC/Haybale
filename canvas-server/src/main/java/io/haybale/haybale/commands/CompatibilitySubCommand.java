@@ -183,6 +183,7 @@ public final class CompatibilitySubCommand implements HaybaleSubCommand {
                     + ", worldSettings=" + config.globalWorldSettingsBridge()
                     + ", consoleCmd=" + config.globalConsoleCommandDispatchBridge()
                     + ", entityCmd=" + config.entityCommandDispatchBridge()
+                    + ", entityState=" + config.entityStateBridge()
                     + ", offRegionTps=" + config.offRegionTpsFallbackBridge()
                     + overrideSummary,
                 INFORMATION
@@ -322,6 +323,7 @@ public final class CompatibilitySubCommand implements HaybaleSubCommand {
                     + ", worldSettings=" + record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS)
                     + ", consoleCmd=" + record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND)
                     + ", entityCmd=" + record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.ENTITY_COMMAND_DISPATCH)
+                    + ", entityState=" + record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.ENTITY_STATE_BRIDGE)
                     + ", tps=" + record.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.OFF_REGION_TPS_FALLBACK) + ")",
                 INFORMATION
             ))
@@ -350,7 +352,47 @@ public final class CompatibilitySubCommand implements HaybaleSubCommand {
             }
         }
 
+        final String hint = suggestHint(record);
+        if (hint != null) {
+            builder.appendNewline()
+                .append(Component.text(" Suggested Fix: ", PRIMARY))
+                .append(Component.text(hint, YELLOW));
+        }
+
         return builder.build();
+    }
+
+    public static @org.jspecify.annotations.Nullable String suggestHint(final HaybaleCompatibilityRegistry.PluginRecord record) {
+        if (record.totalFailures() <= 0L) {
+            return null;
+        }
+        final List<HaybaleCompatibilityRegistry.FailureSample> samples = record.recentSamples();
+        for (int i = samples.size() - 1; i >= 0; i--) {
+            final String msg = samples.get(i).message();
+            final String lower = msg.toLowerCase(java.util.Locale.ROOT);
+            if (lower.contains("nosuchfielderror") || lower.contains("nosuchmethoderror") || lower.contains("currenttick")) {
+                return "Uses Paper-only NMS internals. Switch to a Folia/Canvas-compatible build of this plugin.";
+            }
+            if (lower.contains("unloadworld") || lower.contains("createworld")) {
+                return "Calls sync/off-global world lifecycle APIs. Use a Folia-native world manager (e.g. Worlds) or add to blocked-plugins.";
+            }
+            if (lower.contains("servertickmanager")) {
+                return "Attempts to mutate global server tick rate, which is unsupported under region threading.";
+            }
+            if (lower.contains("reload") && samples.get(i).category() == HaybaleCompatibilityRegistry.FailureCategory.UNSUPPORTED_API) {
+                return "Calls /reload or Server#reloadData(), which is unsupported on Folia/Canvas. Restart the server or reload the plugin individually.";
+            }
+        }
+        if (record.threadViolations() > 0L) {
+            return "Cross-region block/chunk/entity access cannot be safely bridged. Check for a Folia build or add to blocked-plugins in config/haybale.yml.";
+        }
+        if (record.schedulerErrors() > 0L) {
+            return "Legacy BukkitScheduler call rejected by policy. Check compatibility.scheduler settings in config/haybale.yml.";
+        }
+        if (record.unsupportedApiErrors() > 0L) {
+            return "Calls a Folia-unsupported API. Check for a Folia-compatible release or report via /haybale diagnostics report.";
+        }
+        return null;
     }
 
     private static TextColor colorForStatus(final PluginCompatibilityStatus status) {

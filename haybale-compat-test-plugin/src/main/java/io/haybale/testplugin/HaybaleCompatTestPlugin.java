@@ -341,6 +341,9 @@ public final class HaybaleCompatTestPlugin extends JavaPlugin implements Listene
             try {
                 overworld.setPVP(overworld.getPVP());
                 overworld.setChunkForceLoaded(0, 0, false);
+                overworld.setMetadata("haybale_bridge_meta", new FixedMetadataValue(this, "ok"));
+                overworld.removeMetadata("haybale_bridge_meta", this);
+                Bukkit.getPotionBrewer().resetPotionMixes();
                 final boolean typedRuleSet = overworld.setGameRule(
                     org.bukkit.GameRules.ADVANCE_TIME,
                     overworld.getGameRuleValue(org.bukkit.GameRules.ADVANCE_TIME)
@@ -356,7 +359,7 @@ public final class HaybaleCompatTestPlugin extends JavaPlugin implements Listene
         });
         final boolean bridgeCallOk = worldSettingsBridgeFuture.get(15, TimeUnit.SECONDS);
 
-        // Read-only ServerTickManager bridge + off-region Entity command dispatch bridge
+        // Read-only ServerTickManager bridge + off-region Entity command & state bridges
         final org.bukkit.ServerTickManager tickMgr = Bukkit.getServerTickManager();
         final boolean readOnlyTickMgrOk = tickMgr.getTickRate() > 0.0F
             && tickMgr.isRunningNormally()
@@ -367,6 +370,8 @@ public final class HaybaleCompatTestPlugin extends JavaPlugin implements Listene
 
         final long entityCmdHitsBefore = HaybaleCompatibilityManager.getRegistry()
             .bridgeHits(HaybaleCompatibilityRegistry.BridgeType.ENTITY_COMMAND_DISPATCH);
+        final long entityStateHitsBefore = HaybaleCompatibilityManager.getRegistry()
+            .bridgeHits(HaybaleCompatibilityRegistry.BridgeType.ENTITY_STATE_BRIDGE);
         final CompletableFuture<ArmorStand> cmdStandFuture = new CompletableFuture<>();
         Bukkit.getRegionScheduler().run(this, regionALoc, t -> {
             final ArmorStand cmdStand = (ArmorStand) overworld.spawnEntity(regionALoc, EntityType.ARMOR_STAND);
@@ -375,16 +380,22 @@ public final class HaybaleCompatTestPlugin extends JavaPlugin implements Listene
         });
         final ArmorStand cmdStand = cmdStandFuture.get(15, TimeUnit.SECONDS);
         final boolean entityCmdDispatched = Bukkit.dispatchCommand(cmdStand, "haybale version");
+        cmdStand.setHealth(12.0);
+        final CompletableFuture<Double> standHealthAfter = new CompletableFuture<>();
+        cmdStand.getScheduler().runDelayed(this, t -> standHealthAfter.complete(cmdStand.getHealth()), () -> standHealthAfter.complete(-1.0), 3L);
+        final double updatedHealth = standHealthAfter.get(15, TimeUnit.SECONDS);
         final boolean entityCmdBridged = entityCmdDispatched
             && HaybaleCompatibilityManager.getRegistry().bridgeHits(HaybaleCompatibilityRegistry.BridgeType.ENTITY_COMMAND_DISPATCH) > entityCmdHitsBefore;
+        final boolean entityStateBridged = Math.abs(updatedHealth - 12.0) < 0.01
+            && HaybaleCompatibilityManager.getRegistry().bridgeHits(HaybaleCompatibilityRegistry.BridgeType.ENTITY_STATE_BRIDGE) > entityStateHitsBefore;
         cmdStand.getScheduler().run(this, t -> cmdStand.remove(), null);
 
         final long pluginSettingsHits = HaybaleCompatibilityManager.getRegistry().getRecord("HaybaleCompatTest")
             .map(r -> r.bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS)).orElse(0L);
         final boolean worldSettingsBridged = bridgeCallOk
-            && HaybaleCompatibilityManager.getRegistry().bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS) >= settingsHitsBefore + 4L
+            && HaybaleCompatibilityManager.getRegistry().bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS) >= settingsHitsBefore + 7L
             && HaybaleCompatibilityManager.getRegistry().bridgeHits(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND) > consoleCmdHitsBefore
-            && pluginSettingsHits >= 4L;
+            && pluginSettingsHits >= 7L;
 
         final CompletableFuture<Boolean> cmdsOkFuture = new CompletableFuture<>();
         Bukkit.getGlobalRegionScheduler().run(this, t -> {
@@ -402,10 +413,11 @@ public final class HaybaleCompatTestPlugin extends JavaPlugin implements Listene
         final boolean cmdsOk = cmdsOkFuture.get(15, TimeUnit.SECONDS);
         final long totalBridgeHits = HaybaleCompatibilityManager.getRegistry().totalBridgeHits();
         record("T10_PAPER_API_AND_HAYBALE_COMMANDS",
-            tpsOk && metaOk && permAdded && permExpired && worldSettingsBridged && readOnlyTickMgrOk && entityCmdBridged && cmdsOk && totalBridgeHits > 0L,
+            tpsOk && metaOk && permAdded && permExpired && worldSettingsBridged && readOnlyTickMgrOk && entityCmdBridged && entityStateBridged && cmdsOk && totalBridgeHits > 0L,
             "tpsOk=" + tpsOk + ", metaOk=" + metaOk + ", permAdded=" + permAdded + ", permExpired=" + permExpired
                 + ", worldSettingsBridged=" + worldSettingsBridged + ", readOnlyTickMgrOk=" + readOnlyTickMgrOk
-                + ", entityCmdBridged=" + entityCmdBridged + ", cmdsOk=" + cmdsOk + ", bridgeHits=" + totalBridgeHits);
+                + ", entityCmdBridged=" + entityCmdBridged + ", entityStateBridged=" + entityStateBridged
+                + ", cmdsOk=" + cmdsOk + ", bridgeHits=" + totalBridgeHits);
 
         // T10B: UNSUPPORTED_API attribution on Folia/Canvas UOE paths + /haybale compatibility clear
         boolean unloadWorldUoe = false;

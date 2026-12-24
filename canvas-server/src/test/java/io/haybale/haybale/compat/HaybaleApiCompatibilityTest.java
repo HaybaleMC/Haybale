@@ -296,7 +296,30 @@ class HaybaleApiCompatibilityTest {
                 scheduled.add(c);
                 return true;
             }));
+            assertFalse(HaybaleCompatibilityManager.tryDispatchEntityState(task, false, true, c -> {
+                scheduled.add(c);
+                return true;
+            }));
             assertEquals(1, scheduled.size());
+
+            // Entity state bridge: on-region never bridges; off-region schedules and records ENTITY_STATE_BRIDGE hit
+            HaybaleCompatibilityManager.setConfigForTesting(HaybaleCompatibilityConfig.defaults());
+            assertFalse(HaybaleCompatibilityManager.tryDispatchEntityState(task, true, true, c -> {
+                scheduled.add(c);
+                return true;
+            }));
+            assertFalse(HaybaleCompatibilityManager.tryDispatchEntityState(task, false, false, c -> {
+                scheduled.add(c);
+                return true;
+            }));
+            assertTrue(HaybaleCompatibilityManager.tryDispatchEntityState(task, false, true, c -> {
+                scheduled.add(c);
+                return true;
+            }));
+            assertEquals(2, scheduled.size());
+            assertEquals(1L, HaybaleCompatibilityManager.getRegistry().bridgeHits(HaybaleCompatibilityRegistry.BridgeType.ENTITY_STATE_BRIDGE));
+            assertFalse(HaybaleCompatibilityManager.tryDispatchEntityState(task, false, true, c -> false));
+            assertEquals(1L, HaybaleCompatibilityManager.getRegistry().bridgeHits(HaybaleCompatibilityRegistry.BridgeType.ENTITY_STATE_BRIDGE));
         } finally {
             HaybaleCompatibilityManager.setConfigForTesting(previous);
             HaybaleCompatibilityManager.getRegistry().resetBridgeHits();

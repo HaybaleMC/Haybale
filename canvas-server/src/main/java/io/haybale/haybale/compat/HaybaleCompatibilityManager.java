@@ -286,6 +286,59 @@ public final class HaybaleCompatibilityManager {
     }
 
     /**
+     * Returns whether an off-region or async fire-and-forget void {@code Player}/{@code Entity}
+     * state mutation (e.g. {@code setScoreboard}, {@code setGameMode}, {@code setAllowFlight},
+     * {@code setHealth}, {@code setFoodLevel}, {@code closeInventory}, {@code saveData}) should be
+     * scheduled onto the entity's owning region via Folia's {@code EntityScheduler}.
+     * <p>
+     * Fast-paths immediately to {@code false} when already on the entity's owning region thread.
+     */
+    public static boolean canDispatchEntityState(final net.minecraft.world.entity.Entity handle) {
+        return !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(handle)
+            && io.papermc.paper.threadedregions.TickRegions.hasStarted()
+            && isBridgeEnabledForCaller(
+                HaybaleCompatibilityRegistry.BridgeType.ENTITY_STATE_BRIDGE,
+                activeConfig.entityStateBridge()
+            );
+    }
+
+    public static boolean dispatchEntityState(
+        final org.bukkit.craftbukkit.entity.CraftEntity craftEntity,
+        final java.util.function.Consumer<net.minecraft.world.entity.Entity> task
+    ) {
+        return tryDispatchEntityState(
+            task,
+            ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(craftEntity.getHandleRaw()),
+            io.papermc.paper.threadedregions.TickRegions.hasStarted(),
+            enqueued -> craftEntity.taskScheduler.schedule(enqueued, null, 1L)
+        );
+    }
+
+    static boolean tryDispatchEntityState(
+        final java.util.function.Consumer<net.minecraft.world.entity.Entity> task,
+        final boolean isEntityTickThread,
+        final boolean tickRegionsStarted,
+        final java.util.function.Predicate<java.util.function.Consumer<net.minecraft.world.entity.Entity>> entityScheduler
+    ) {
+        if (isEntityTickThread || !tickRegionsStarted || !activeConfig.enabled()) {
+            return false;
+        }
+        final String caller = HaybaleFailureAttribution.findCallingPluginName().orElse(null);
+        if (!activeConfig.isBridgeEnabledForPlugin(
+            HaybaleCompatibilityRegistry.BridgeType.ENTITY_STATE_BRIDGE,
+            caller,
+            activeConfig.entityStateBridge()
+        )) {
+            return false;
+        }
+        final boolean scheduled = entityScheduler.test(task);
+        if (scheduled) {
+            REGISTRY.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.ENTITY_STATE_BRIDGE, caller);
+        }
+        return scheduled;
+    }
+
+    /**
      * Returns whether read-only {@code ServerTickManager} getters should return safe read-only
      * tick state instead of throwing {@code UnsupportedOperationException}.
      */

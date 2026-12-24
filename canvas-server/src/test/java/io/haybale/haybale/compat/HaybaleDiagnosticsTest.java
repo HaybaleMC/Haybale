@@ -337,40 +337,45 @@ class HaybaleDiagnosticsTest {
         registry.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.LEGACY_TELEPORT_ASYNC, "LegacyPlugin");
         registry.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_WORLD_SETTINGS, "LegacyPlugin");
         registry.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.ENTITY_COMMAND_DISPATCH, "LegacyPlugin");
+        registry.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.ENTITY_STATE_BRIDGE, "LegacyPlugin");
         registry.recordBridgeHit(HaybaleCompatibilityRegistry.BridgeType.GLOBAL_CONSOLE_COMMAND);
 
         final String report = DiagnosticsSubCommand.buildPlainTextReport(config, registry);
         assertTrue(report.contains("=== Haybale Diagnostics Report ==="), report);
-        assertTrue(report.contains("bridges: teleportAsync=true, worldTimeWeather=true, worldSettings=true, consoleCmd=true, entityCmd=true, offRegionTps=true"), report);
+        assertTrue(report.contains("bridges: teleportAsync=true, worldTimeWeather=true, worldSettings=true, consoleCmd=true, entityCmd=true, entityState=true, offRegionTps=true"), report);
         assertTrue(report.contains("--- Bridge Usage ---"), report);
-        assertTrue(report.contains("total=6 (asyncTasks=1, syncTasks=1, teleportAsync=1, worldTimeWeather=0, worldSettings=1, consoleCmd=1, entityCmd=1, offRegionTps=0)"), report);
-        assertTrue(report.contains("LegacyPlugin (2.0) [EXPERIMENTAL_APPROVED] declaredFolia=false bridgeHits=5 (async=1, sync=1, tp=1, timeWeather=0, worldSettings=1, consoleCmd=0, entityCmd=1, tps=0)"), report);
+        assertTrue(report.contains("total=7 (asyncTasks=1, syncTasks=1, teleportAsync=1, worldTimeWeather=0, worldSettings=1, consoleCmd=1, entityCmd=1, entityState=1, offRegionTps=0)"), report);
+        assertTrue(report.contains("LegacyPlugin (2.0) [EXPERIMENTAL_APPROVED] declaredFolia=false bridgeHits=6 (async=1, sync=1, tp=1, timeWeather=0, worldSettings=1, consoleCmd=0, entityCmd=1, entityState=1, tps=0)"), report);
         assertTrue(report.contains("CraftServer#unloadWorld"), report);
 
         final String inspect = PlainTextComponentSerializer.plainText().serialize(
             CompatibilitySubCommand.buildInspectComponent("LegacyPlugin", registry)
         );
-        assertTrue(inspect.contains("Bridge Hits: total=5 (async=1, sync=1, tp=1, timeWeather=0, worldSettings=1, consoleCmd=0, entityCmd=1, tps=0)"), inspect);
+        assertTrue(inspect.contains("Bridge Hits: total=6 (async=1, sync=1, tp=1, timeWeather=0, worldSettings=1, consoleCmd=0, entityCmd=1, entityState=1, tps=0)"), inspect);
+        assertTrue(inspect.contains("Suggested Fix:"), inspect);
+        assertTrue(inspect.contains("world manager"), inspect);
 
         final String diagnostics = PlainTextComponentSerializer.plainText().serialize(
             DiagnosticsSubCommand.buildDiagnosticsComponent(config, registry)
         );
-        assertTrue(diagnostics.contains("Bridge Hits: total=6"), diagnostics);
+        assertTrue(diagnostics.contains("Bridge Hits: total=7"), diagnostics);
         assertTrue(diagnostics.contains("Top Bridged Plugins:"), diagnostics);
-        assertTrue(diagnostics.contains("LegacyPlugin: total=5 (async=1, sync=1, tp=1, worldSettings=1, entityCmd=1)"), diagnostics);
+        assertTrue(diagnostics.contains("LegacyPlugin: total=6 (async=1, sync=1, tp=1, worldSettings=1, entityCmd=1, entityState=1)"), diagnostics);
 
         // Verify JSON diagnostics report produces valid structured JSON
         final String jsonReport = DiagnosticsSubCommand.buildJsonReport(config, registry);
         final com.google.gson.JsonObject parsed = com.google.gson.JsonParser.parseString(jsonReport).getAsJsonObject();
-        assertEquals(6L, parsed.getAsJsonObject("bridgeUsage").get("total").getAsLong());
+        assertEquals(7L, parsed.getAsJsonObject("bridgeUsage").get("total").getAsLong());
         assertEquals(1L, parsed.getAsJsonObject("bridgeUsage").get("entityCmd").getAsLong());
+        assertEquals(1L, parsed.getAsJsonObject("bridgeUsage").get("entityState").getAsLong());
         assertEquals(1L, parsed.getAsJsonObject("failureTotals").get("total").getAsLong());
         final com.google.gson.JsonObject pluginJson = parsed.getAsJsonArray("plugins").get(0).getAsJsonObject();
         assertEquals("LegacyPlugin", pluginJson.get("name").getAsString());
-        assertEquals(5L, pluginJson.getAsJsonObject("bridgeHits").get("total").getAsLong());
+        assertEquals(6L, pluginJson.getAsJsonObject("bridgeHits").get("total").getAsLong());
         assertEquals(1L, pluginJson.getAsJsonObject("bridgeHits").get("teleportAsync").getAsLong());
         assertEquals(1L, pluginJson.getAsJsonObject("bridgeHits").get("worldSettings").getAsLong());
         assertEquals(1L, pluginJson.getAsJsonObject("bridgeHits").get("entityCmd").getAsLong());
+        assertEquals(1L, pluginJson.getAsJsonObject("bridgeHits").get("entityState").getAsLong());
 
         final java.nio.file.Path writtenJson = DiagnosticsSubCommand.writeDiagnosticsReport(tempDir.resolve("logs"), jsonReport, ".json");
         assertTrue(java.nio.file.Files.exists(writtenJson));
