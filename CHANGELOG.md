@@ -8,6 +8,9 @@ Release tags follow Paper's format: `v<mcVersion>-<build>` (for example, `v26.3-
 
 ## [Unreleased]
 
+### Changed
+- **Upstream Canvas Sync (`main`):** Merged `CraftCanvasMC/Canvas@46ea08cd` (fixes stale locator bar waypoints after changing worlds, Canvas `#395`).
+
 ---
 
 ## [26.3-10] - 2026-12-23

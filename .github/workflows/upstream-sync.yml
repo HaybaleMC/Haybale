@@ -66,8 +66,8 @@ jobs:
           UPSTREAM_BRANCH: ${{ matrix.upstream }}
           TARGET_BRANCH: ${{ matrix.target }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git remote add upstream https://github.com/CraftCanvasMC/Canvas.git
           git fetch upstream "${UPSTREAM_BRANCH}"
@@ -238,13 +238,20 @@ jobs:
           EXISTING_PR="$(gh pr list --head "${BRANCH_NAME}" --state open --json number --jq '.[0].number // empty')"
           if [ -n "$EXISTING_PR" ]; then
             gh pr edit "$EXISTING_PR" --body "$BODY"
+            echo "pr_opened=true" >> "$GITHUB_OUTPUT"
           else
-            gh pr create \
+            if gh pr create \
               --base "${TARGET_BRANCH}" \
               --head "${BRANCH_NAME}" \
               --title "chore(upstream): sync ${TARGET_BRANCH} ← Canvas ${SHORT_SHA}" \
               --body "$BODY" \
-              ${DRAFT_FLAG}
+              ${DRAFT_FLAG}; then
+              echo "pr_opened=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "pr_opened=false" >> "$GITHUB_OUTPUT"
+              echo "push_failed=true" >> "$GITHUB_OUTPUT"
+              echo "Could not open PR automatically (enable 'Allow GitHub Actions to create and approve pull requests' in repository settings)."
+            fi
           fi
 
       - name: Notify via GitHub Issue when manual sync is required
@@ -299,14 +306,18 @@ jobs:
           SHORT_SHA: ${{ steps.fetch.outputs.short_sha }}
           BEHIND_COUNT: ${{ steps.fetch.outputs.behind_count }}
           MERGED: ${{ steps.merge.outputs.merged }}
+          PR_OPENED: ${{ steps.pr.outputs.pr_opened }}
           PATCHES_OK: ${{ steps.verify.outputs.patches_ok }}
           TESTS_OK: ${{ steps.verify.outputs.tests_ok }}
         run: |
           if [ -z "$DISCORD_WEBHOOK_URL" ]; then exit 0; fi
           RUN_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          if [ "$MERGED" = "true" ]; then
+          if [ "$MERGED" = "true" ] && [ "$PR_OPENED" = "true" ]; then
             DESC="Opened sync PR for \`${TARGET_BRANCH}\` ← \`CraftCanvasMC/Canvas@${UPSTREAM_BRANCH}\` (\`${SHORT_SHA}\`, ${BEHIND_COUNT} commit(s)). patches_ok=\`${PATCHES_OK}\`, tests_ok=\`${TESTS_OK}\`."
             COLOR=3447003
+          elif [ "$MERGED" = "true" ]; then
+            DESC="Pushed sync branch for \`${TARGET_BRANCH}\` ← \`CraftCanvasMC/Canvas@${UPSTREAM_BRANCH}\` (\`${SHORT_SHA}\`, ${BEHIND_COUNT} commit(s)), but GitHub blocked PR creation (enable Actions PR creation in repo Settings). patches_ok=\`${PATCHES_OK}\`, tests_ok=\`${TESTS_OK}\`."
+            COLOR=16098851
           else
             DESC="\`CraftCanvasMC/Canvas@${UPSTREAM_BRANCH}\` (\`${SHORT_SHA}\`, ${BEHIND_COUNT} commit(s)) has conflicts merging into \`${TARGET_BRANCH}\`."
             COLOR=16098851
