@@ -1,0 +1,90 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: realpeyaj <princejohnguadz271@gmail.com>
+Date: Thu, 24 Dec 2026 13:20:33 +0800
+Subject: [PATCH] HB-04 Folia Scheduler Zero Initial Delay Compatibility
+
+
+diff --git a/src/main/java/io/papermc/paper/threadedregions/scheduler/FoliaEntityScheduler.java b/src/main/java/io/papermc/paper/threadedregions/scheduler/FoliaEntityScheduler.java
+index 45cf8599aa5d5c7f1b44702da26fa9869e952eec..2c01c504250f072b7ea7343e36c57f5e9b07057e 100644
+--- a/src/main/java/io/papermc/paper/threadedregions/scheduler/FoliaEntityScheduler.java
++++ b/src/main/java/io/papermc/paper/threadedregions/scheduler/FoliaEntityScheduler.java
+@@ -55,7 +55,8 @@ public final class FoliaEntityScheduler implements EntityScheduler {
+                                               final long delayTicks) {
+         Objects.requireNonNull(plugin, "Plugin may not be null");
+         Objects.requireNonNull(task, "Task may not be null");
+-        if (delayTicks <= 0) {
++        final long effectiveDelayTicks = io.haybale.haybale.compat.HaybaleCompatibilityManager.normalizeFoliaDelayTicks(delayTicks); // Haybale - HB-04 - clamp 0L delay to 1L when compat enabled
++        if (effectiveDelayTicks <= 0) {
+             throw new IllegalArgumentException("Delay ticks may not be <= 0");
+         }
+ 
+@@ -65,7 +66,7 @@ public final class FoliaEntityScheduler implements EntityScheduler {
+ 
+         final EntityScheduledTask ret = new EntityScheduledTask(plugin, -1, task, retired);
+ 
+-        if (!this.scheduleInternal(ret, delayTicks)) {
++        if (!this.scheduleInternal(ret, effectiveDelayTicks)) {
+             return null;
+         }
+ 
+@@ -82,7 +83,8 @@ public final class FoliaEntityScheduler implements EntityScheduler {
+                                                   final Runnable retired, final long initialDelayTicks, final long periodTicks) {
+         Objects.requireNonNull(plugin, "Plugin may not be null");
+         Objects.requireNonNull(task, "Task may not be null");
+-        if (initialDelayTicks <= 0) {
++        final long effectiveInitialDelayTicks = io.haybale.haybale.compat.HaybaleCompatibilityManager.normalizeFoliaDelayTicks(initialDelayTicks); // Haybale - HB-04 - clamp 0L delay to 1L when compat enabled
++        if (effectiveInitialDelayTicks <= 0) {
+             throw new IllegalArgumentException("Initial delay ticks may not be <= 0");
+         }
+         if (periodTicks <= 0) {
+@@ -95,7 +97,7 @@ public final class FoliaEntityScheduler implements EntityScheduler {
+ 
+         final EntityScheduledTask ret = new EntityScheduledTask(plugin, periodTicks, task, retired);
+ 
+-        if (!this.scheduleInternal(ret, initialDelayTicks)) {
++        if (!this.scheduleInternal(ret, effectiveInitialDelayTicks)) {
+             return null;
+         }
+ 
+diff --git a/src/main/java/io/papermc/paper/threadedregions/scheduler/FoliaGlobalRegionScheduler.java b/src/main/java/io/papermc/paper/threadedregions/scheduler/FoliaGlobalRegionScheduler.java
+index 922d82af5289db65f562da82eb51c0a4eb7a3107..a2ced9ce50f6e40ce1183d591c0e1c4eb358f119 100644
+--- a/src/main/java/io/papermc/paper/threadedregions/scheduler/FoliaGlobalRegionScheduler.java
++++ b/src/main/java/io/papermc/paper/threadedregions/scheduler/FoliaGlobalRegionScheduler.java
+@@ -56,7 +56,8 @@ public class FoliaGlobalRegionScheduler implements GlobalRegionScheduler {
+     public ScheduledTask runDelayed(final Plugin plugin, final Consumer<ScheduledTask> task, final long delayTicks) {
+         Objects.requireNonNull(plugin, "Plugin may not be null");
+         Objects.requireNonNull(task, "Task may not be null");
+-        if (delayTicks <= 0) {
++        final long effectiveDelayTicks = io.haybale.haybale.compat.HaybaleCompatibilityManager.normalizeFoliaDelayTicks(delayTicks); // Haybale - HB-04 - clamp 0L delay to 1L when compat enabled
++        if (effectiveDelayTicks <= 0) {
+             throw new IllegalArgumentException("Delay ticks may not be <= 0");
+         }
+ 
+@@ -66,7 +67,7 @@ public class FoliaGlobalRegionScheduler implements GlobalRegionScheduler {
+ 
+         final GlobalScheduledTask ret = new GlobalScheduledTask(plugin, -1, task);
+ 
+-        this.scheduleInternal(ret, delayTicks);
++        this.scheduleInternal(ret, effectiveDelayTicks);
+ 
+         if (!plugin.isEnabled()) {
+             // handle race condition where plugin is disabled asynchronously
+@@ -80,7 +81,8 @@ public class FoliaGlobalRegionScheduler implements GlobalRegionScheduler {
+     public ScheduledTask runAtFixedRate(final Plugin plugin, final Consumer<ScheduledTask> task, final long initialDelayTicks, final long periodTicks) {
+         Objects.requireNonNull(plugin, "Plugin may not be null");
+         Objects.requireNonNull(task, "Task may not be null");
+-        if (initialDelayTicks <= 0) {
++        final long effectiveInitialDelayTicks = io.haybale.haybale.compat.HaybaleCompatibilityManager.normalizeFoliaDelayTicks(initialDelayTicks); // Haybale - HB-04 - clamp 0L delay to 1L when compat enabled
++        if (effectiveInitialDelayTicks <= 0) {
+             throw new IllegalArgumentException("Initial delay ticks may not be <= 0");
+         }
+         if (periodTicks <= 0) {
+@@ -93,7 +95,7 @@ public class FoliaGlobalRegionScheduler implements GlobalRegionScheduler {
+ 
+         final GlobalScheduledTask ret = new GlobalScheduledTask(plugin, periodTicks, task);
+ 
+-        this.scheduleInternal(ret, initialDelayTicks);
++        this.scheduleInternal(ret, effectiveInitialDelayTicks);
+ 
+         if (!plugin.isEnabled()) {
+             // handle race condition where plugin is disabled asynchronously

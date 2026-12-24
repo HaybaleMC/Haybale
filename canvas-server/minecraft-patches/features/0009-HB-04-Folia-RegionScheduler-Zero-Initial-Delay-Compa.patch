@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: realpeyaj <princejohnguadz271@gmail.com>
+Date: Thu, 24 Dec 2026 13:20:33 +0800
+Subject: [PATCH] HB-04 Folia RegionScheduler Zero Initial Delay Compatibility
+
+
+diff --git a/io/papermc/paper/threadedregions/scheduler/FoliaRegionScheduler.java b/io/papermc/paper/threadedregions/scheduler/FoliaRegionScheduler.java
+index 37ed8e60511723472fa4152f3e34acee50004592..671d75c09f08e1126963c1b18d04bb06684b798a 100644
+--- a/io/papermc/paper/threadedregions/scheduler/FoliaRegionScheduler.java
++++ b/io/papermc/paper/threadedregions/scheduler/FoliaRegionScheduler.java
+@@ -88,7 +88,8 @@ public final class FoliaRegionScheduler implements RegionScheduler {
+         Objects.requireNonNull(plugin, "Plugin may not be null");
+         Objects.requireNonNull(world, "World may not be null");
+         org.apache.commons.lang3.Validate.notNull(task, "Task may not be null");
+-        if (delayTicks <= 0) {
++        final long effectiveDelayTicks = io.haybale.haybale.compat.HaybaleCompatibilityManager.normalizeFoliaDelayTicks(delayTicks); // Haybale - HB-04 - clamp 0L delay to 1L when compat enabled
++        if (effectiveDelayTicks <= 0) {
+             throw new IllegalArgumentException("Delay ticks may not be <= 0");
+         }
+ 
+@@ -99,9 +100,9 @@ public final class FoliaRegionScheduler implements RegionScheduler {
+         final LocationScheduledTask ret = new LocationScheduledTask(plugin, world, chunkX, chunkZ, -1, task);
+ 
+         if (Bukkit.isOwnedByCurrentRegion(world, chunkX, chunkZ)) {
+-            scheduleInternalOnRegion(ret, delayTicks);
++            scheduleInternalOnRegion(ret, effectiveDelayTicks);
+         } else {
+-            scheduleInternalOffRegion(ret, delayTicks);
++            scheduleInternalOffRegion(ret, effectiveDelayTicks);
+         }
+ 
+         if (!plugin.isEnabled()) {
+@@ -119,7 +120,8 @@ public final class FoliaRegionScheduler implements RegionScheduler {
+         Objects.requireNonNull(plugin, "Plugin may not be null");
+         Objects.requireNonNull(world, "World may not be null");
+         Objects.requireNonNull(task, "Task may not be null");
+-        if (initialDelayTicks <= 0) {
++        final long effectiveInitialDelayTicks = io.haybale.haybale.compat.HaybaleCompatibilityManager.normalizeFoliaDelayTicks(initialDelayTicks); // Haybale - HB-04 - clamp 0L delay to 1L when compat enabled
++        if (effectiveInitialDelayTicks <= 0) {
+             throw new IllegalArgumentException("Initial delay ticks may not be <= 0");
+         }
+         if (periodTicks <= 0) {
+@@ -133,9 +135,9 @@ public final class FoliaRegionScheduler implements RegionScheduler {
+         final LocationScheduledTask ret = new LocationScheduledTask(plugin, world, chunkX, chunkZ, periodTicks, task);
+ 
+         if (Bukkit.isOwnedByCurrentRegion(world, chunkX, chunkZ)) {
+-            scheduleInternalOnRegion(ret, initialDelayTicks);
++            scheduleInternalOnRegion(ret, effectiveInitialDelayTicks);
+         } else {
+-            scheduleInternalOffRegion(ret, initialDelayTicks);
++            scheduleInternalOffRegion(ret, effectiveInitialDelayTicks);
+         }
+ 
+         if (!plugin.isEnabled()) {

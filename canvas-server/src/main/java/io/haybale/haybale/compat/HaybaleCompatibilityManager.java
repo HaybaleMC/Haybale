@@ -347,6 +347,16 @@ public final class HaybaleCompatibilityManager {
     }
 
     /**
+     * Normalizes a zero tick delay ({@code 0L}) to {@code 1L} ("next tick") for Folia's
+     * {@code GlobalRegionScheduler}, {@code RegionScheduler}, and {@code EntityScheduler} when
+     * compatibility mode is enabled, preventing {@code IllegalArgumentException} in plugins ported
+     * from {@code BukkitScheduler} (such as InvSeePlusPlus). Negative delays still throw.
+     */
+    public static long normalizeFoliaDelayTicks(final long delayTicks) {
+        return delayTicks == 0L && activeConfig.enabled() ? 1L : delayTicks;
+    }
+
+    /**
      * Returns whether legacy synchronous {@code Entity#teleport(...)} calls should be bridged
      * safely onto Folia/Canvas {@code teleportAsync(...)} without blocking the calling tick thread.
      */
