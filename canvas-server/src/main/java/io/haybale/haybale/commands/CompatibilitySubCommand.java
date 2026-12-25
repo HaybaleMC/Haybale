@@ -127,6 +127,7 @@ public final class CompatibilitySubCommand implements HaybaleSubCommand {
     public static Component executeReloadComponent() {
         try {
             final HaybaleCompatibilityConfig reloaded = HaybaleCompatibilityManager.reload();
+            final var dab = reloaded.dab();
             return Component.text()
                 .append(Component.text("[Haybale] ", HEADER, TextDecoration.BOLD))
                 .append(Component.text("Reloaded config/haybale.yml ", GREEN))
@@ -134,12 +135,13 @@ public final class CompatibilitySubCommand implements HaybaleSubCommand {
                     "(enabled=" + reloaded.enabled()
                         + ", pluginLoading=" + reloaded.pluginLoadingMode()
                         + ", legacyAsync=" + reloaded.legacyAsyncSchedulerBridge()
-                        + ", legacySync=" + reloaded.legacySyncSchedulerMode() + ").",
+                        + ", legacySync=" + reloaded.legacySyncSchedulerMode()
+                        + ", dab=" + (dab.enabled() ? "on(" + dab.startDistance() + "/" + dab.maxTickFreq() + ")" : "off") + ").",
                     INFORMATION
                 ))
                 .appendNewline()
                 .append(Component.text(
-                    " Scheduler and diagnostics changes apply immediately; plugin-loading changes apply on restart.",
+                    " Scheduler, bridge, DAB, and diagnostics changes apply immediately; plugin-loading changes apply on restart.",
                     MUTED
                 ))
                 .build();
@@ -187,6 +189,17 @@ public final class CompatibilitySubCommand implements HaybaleSubCommand {
                     + ", offRegionTps=" + config.offRegionTpsFallbackBridge()
                     + overrideSummary,
                 INFORMATION
+            ))
+            .appendNewline();
+
+        final var dab = config.dab();
+        builder.append(Component.text(" Performance: ", PRIMARY))
+            .append(Component.text(
+                dab.enabled()
+                    ? "dab=ON (start=" + dab.startDistance() + "b, maxFreq=" + dab.maxTickFreq() + ", mod=" + dab.activationDistMod()
+                        + (dab.blacklistedEntities().isEmpty() ? "" : ", blacklist=" + dab.blacklistedEntities().size()) + ")"
+                    : "dab=OFF",
+                dab.enabled() ? GREEN : MUTED
             ))
             .appendNewline();
 
