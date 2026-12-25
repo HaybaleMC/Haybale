@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: realpeyaj <princejohnguadz271@gmail.com>
+Date: Fri, 25 Dec 2026 18:31:52 +0800
+Subject: [PATCH] Haybale Safe Paper Performance Defaults
+
+
+diff --git a/src/main/java/io/papermc/paper/configuration/WorldConfiguration.java b/src/main/java/io/papermc/paper/configuration/WorldConfiguration.java
+index 4097410dccd851bf37e47bf869431ba2a069470b..33956d4f8d17958a80865e1a7b7a4fa0c0bd8f2c 100644
+--- a/src/main/java/io/papermc/paper/configuration/WorldConfiguration.java
++++ b/src/main/java/io/papermc/paper/configuration/WorldConfiguration.java
+@@ -620,7 +620,7 @@ public class WorldConfiguration extends ConfigurationPart {
+             @Comment("The delay before retrying POI acquisition when entity navigation is stuck. This will reduce pathfinding performance impact. Measured in ticks.")
+             public IntOr.Disabled stuckEntityPoiRetryDelay = new IntOr.Disabled(OptionalInt.of(200));
+             @Comment("If specified, this setting controls how often to tick inactive mobs' goal selectors. Higher values reduce the performance impact of ticking mobs that are far away. Measured in ticks.")
+-            public IntOr.Disabled inactiveMobGoalSelectorThrottleRate = IntOr.Disabled.DISABLED;
++            public IntOr.Disabled inactiveMobGoalSelectorThrottleRate = new IntOr.Disabled(OptionalInt.of(2)); // Haybale - safe SMP performance default
+             @Comment("Whether zombies try to seek out and attack villagers.")
+             public boolean zombieAggressiveTowardsVillager = true;
+ 
+@@ -945,7 +945,7 @@ public class WorldConfiguration extends ConfigurationPart {
+         @Comment("""
+             Instructs the server to cache entity lookups during an explosion, rather than recalculating throughout the
+             process. This speeds up explosions significantly.""")
+-        public boolean optimizeExplosions = false;
++        public boolean optimizeExplosions = true; // Haybale - safe SMP performance default
+         @Comment("Instructs the server to completely block any knockback that occurs as a result of an explosion.")
+         public boolean disableExplosionKnockback = false;
+         @Comment("Instructs the server to generate bedrock as a single flat layer.")

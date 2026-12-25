@@ -255,11 +255,11 @@ public class WorldConfig extends Part {
                 option("disableNewCombatParticles").docs("Note that when enabled this option breaks Vanilla visual compatibility");
             }
 
-            public boolean disableSprintParticles = false;
+            public boolean disableSprintParticles = true; // Haybale - safe dedicated-server no-op skip
             public boolean disableFallParticles = false;
-            public boolean disableDeathParticles = false;
+            public boolean disableDeathParticles = true; // Haybale - safe dedicated-server no-op skip
             public boolean disableEffectParticles = false;
-            public boolean disableWaterSplashParticles = false;
+            public boolean disableWaterSplashParticles = true; // Haybale - safe dedicated-server no-op skip
             public boolean disableBubbleColumnParticles = false;
             public boolean disableNewCombatParticles = false;
         }
@@ -455,7 +455,7 @@ public class WorldConfig extends Part {
                     .docs("Whether the server should allow Villagers to load unloaded chunks for Villagers to locate POIs");
             }
 
-            public boolean villagerAcquirePoiTasksLoadChunks = true;
+            public boolean villagerAcquirePoiTasksLoadChunks = false; // Haybale - safe SMP stutter prevention default
             public boolean reduceJobSitePoiSearchRange = false;
             public boolean reduceHomePoiSearchRange = false;
             public boolean reduceMeetingPointPoiSearchRange = false;
