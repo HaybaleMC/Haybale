@@ -33,14 +33,16 @@ public final class HaybaleCompatibilityManager {
         try {
             activeConfig = HaybaleCompatibilityConfig.loadOrCreate(configPath);
             initialized = true;
+            final var dab = activeConfig.dab();
             LOGGER.info(
-                "Loaded Haybale compatibility policy (enabled={}, pluginLoadingMode={}, approvedUnmarked={}, blocked={}, legacyAsyncBridge={}, legacySyncMode={})",
+                "Loaded Haybale compatibility policy (enabled={}, pluginLoadingMode={}, approvedUnmarked={}, blocked={}, legacyAsyncBridge={}, legacySyncMode={}, dab={})",
                 activeConfig.enabled(),
                 activeConfig.pluginLoadingMode(),
                 activeConfig.approvedUnmarkedPlugins().size(),
                 activeConfig.blockedPlugins().size(),
                 activeConfig.legacyAsyncSchedulerBridge(),
-                activeConfig.legacySyncSchedulerMode()
+                activeConfig.legacySyncSchedulerMode(),
+                dab.enabled() ? "on(" + dab.startDistance() + "/" + dab.maxTickFreq() + ")" : "off"
             );
         } catch (final IOException | IllegalArgumentException | org.yaml.snakeyaml.error.YAMLException ex) {
             LOGGER.error(

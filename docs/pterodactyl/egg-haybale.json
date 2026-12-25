@@ -17,7 +17,7 @@
         "Java 25": "ghcr.io/pterodactyl/yolks:java_25"
     },
     "file_denylist": [],
-    "startup": "java -Xms128M -XX:MaxRAMPercentage=95.0 -Dterminal.jline=false -Dterminal.ansi=true -jar {{SERVER_JARFILE}}",
+    "startup": "java -Xms128M -XX:MaxRAMPercentage=80.0 -Dterminal.jline=false -Dterminal.ansi=true --add-modules=jdk.incubator.vector -jar {{SERVER_JARFILE}}",
     "config": {
         "files": "{\r\n    \"server.properties\": {\r\n        \"parser\": \"properties\",\r\n        \"find\": {\r\n            \"server-ip\": \"0.0.0.0\",\r\n            \"server-port\": \"{{server.build.default.port}}\",\r\n            \"query.port\": \"{{server.build.default.port}}\"\r\n        }\r\n    }\r\n}",
         "startup": "{\r\n    \"done\": \")! For help, type \"\r\n}",
@@ -34,7 +34,7 @@
     "variables": [
         {
             "name": "Haybale Version",
-            "description": "Use 'latest' for the newest stable release, 'dev' for the newest development build, a Minecraft version (e.g. '26.3' or '26.4.1'), or an exact release tag (e.g. 'v26.3-7').",
+            "description": "Use 'latest' for the newest stable release, 'dev' for the newest development build, a Minecraft version (e.g. '26.3' or '26.4.1'), or an exact release tag (e.g. 'v26.3-12').",
             "env_variable": "HAYBALE_VERSION",
             "default_value": "latest",
             "user_viewable": true,
