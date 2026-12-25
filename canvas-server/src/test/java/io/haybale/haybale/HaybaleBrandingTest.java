@@ -69,7 +69,7 @@ class HaybaleBrandingTest {
         assertTrue(plain.contains("MC 26.3"), () -> "Expected MC 26.3 in version output: " + plain);
         assertTrue(plain.contains("#42"), () -> "Expected build number in version output: " + plain);
         assertTrue(plain.contains("abc1234"), () -> "Expected commit hash in version output: " + plain);
-        assertTrue(plain.contains("Canvas (GPL-3.0)"), () -> "Expected upstream attribution in version output: " + plain);
+        assertFalse(plain.contains("Canvas (GPL-3.0)"), () -> "Expected clean version line without inline foundation label: " + plain);
 
         final String processorName = HaybaleVersionFetcher.getProcessorName();
         final int cpuCount = Runtime.getRuntime().availableProcessors();
