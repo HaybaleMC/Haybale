@@ -5,7 +5,7 @@
 - **Minecraft / Paper:** `26.3` (Paper `1f0289c0fb4ee09305f07053638e58b2a015975c`)
 - **Toolchain:** Java 25, Gradle 9.9.3, Weaver 2.5.3
 - **License:** GPL-3.0 (upstream notices kept in `canvas-server/src/main/resources/META-INF/licenses/`)
-- **Releases:** [CHANGELOG.md](../CHANGELOG.md) and [GitHub Releases](https://github.com/HaybaleMC/Haybale/releases)
+- **Releases:** [GitHub Releases](https://github.com/HaybaleMC/Haybale/releases)
 
 ---
 

@@ -107,7 +107,6 @@ jobs:
             "README.md"
             "CONTRIBUTING.md"
             "SECURITY.md"
-            "CHANGELOG.md"
             ".gitattributes"
             ".gitignore"
             ".github/ISSUE_TEMPLATE/config.yml"
@@ -231,7 +230,6 @@ jobs:
           - [ ] Confirm zero unintended changes to upstream Canvas \`base/\`, \`files/\`, or \`sources/\` patches
           - [ ] Rebuild Haybale feature patches if needed (\`--max-workers=1\`)
           - [ ] Run live integration suite (\`scripts/run-integration-tests.ps1\`)
-          - [ ] Record upstream sync under \`## [Unreleased]\` in \`CHANGELOG.md\`
           EOF
           )"
 

@@ -54,7 +54,7 @@ Canvas ticks each region on its own thread. Haybale helps Paper and Bukkit plugi
 - **[Getting Started Guide](https://haybalemc.github.io/docs/guide/getting-started)** — Manual setup and [Pterodactyl / Pelican egg](docs/pterodactyl/egg-haybale.json).
 - **[Configuration & Bridges](https://haybalemc.github.io/docs/guide/configuration)** — Full `config/haybale.yml` reference and [bridge list](https://haybalemc.github.io/docs/guide/bridges).
 - **[Commands & Permissions](https://haybalemc.github.io/docs/guide/commands)** — `/haybale` inspection, diagnostics, and report exports.
-- **[Tested Plugins & Benchmarks](https://haybalemc.github.io/docs/compatibility/plugins)** — Live plugin test results, [benchmarks](https://haybalemc.github.io/docs/compatibility/benchmarks), and [Changelog](CHANGELOG.md).
+- **[Tested Plugins & Benchmarks](https://haybalemc.github.io/docs/compatibility/plugins)** — Live plugin test results, [benchmarks](https://haybalemc.github.io/docs/compatibility/benchmarks), and [Releases](https://github.com/HaybaleMC/Haybale/releases).
 
 ---
 

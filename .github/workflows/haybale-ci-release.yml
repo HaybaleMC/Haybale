@@ -87,20 +87,24 @@ jobs:
               echo "prerelease=false" >> "$GITHUB_OUTPUT"
               echo "make_latest=true" >> "$GITHUB_OUTPUT"
             fi
-            CHANGELOG_SECTION="$(awk -v ver="${VERSION}" '
-              index($0, "## [" ver "]") == 1 { found=1; next }
-              found && /^---$/ { exit }
-              found && /^## \[/ { exit }
-              found { print }
-            ' CHANGELOG.md | sed -e '/./,$!d')"
+            PREV_TAG="$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)"
+            if [ -n "${PREV_TAG}" ]; then
+              CHANGES="$(git log "${PREV_TAG}..HEAD" --no-merges --pretty=format:"- %s" | grep -v '\[skip ci\]' || true)"
+            else
+              CHANGES="$(git log -n 10 --no-merges --pretty=format:"- %s" | grep -v '\[skip ci\]' || true)"
+            fi
             {
               echo "body<<EOF_BODY"
-              if [ -n "${CHANGELOG_SECTION}" ]; then
-                echo "${CHANGELOG_SECTION}"
+              if [ -n "${CHANGES}" ]; then
+                echo "### Changes"
+                echo "${CHANGES}"
                 echo ""
               fi
-              echo "---"
-              echo "**Downloads:** https://haybalemc.github.io/downloads/ · **Docs:** https://haybalemc.github.io/docs/ · **Verify:** \`sha256sum -c haybale-${VERSION}.jar.sha256\`"
+              if [ -n "${PREV_TAG}" ]; then
+                echo "Full changes: https://github.com/${GITHUB_REPOSITORY}/compare/${PREV_TAG}...${TAG}"
+                echo ""
+              fi
+              echo "[Downloads](https://haybalemc.github.io/downloads/) · [Docs](https://haybalemc.github.io/docs/)"
               echo "EOF_BODY"
             } >> "$GITHUB_OUTPUT"
           elif [[ "${GITHUB_EVENT_NAME}" == "push" && "${GITHUB_REF}" == refs/heads/dev/* ]]; then
@@ -115,7 +119,7 @@ jobs:
             echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
             echo "prerelease=true" >> "$GITHUB_OUTPUT"
             echo "make_latest=false" >> "$GITHUB_OUTPUT"
-            echo "body=Rolling development build from \`${GITHUB_REF_NAME}\` (\`${SHORT_SHA}\`). Experimental — back up worlds before testing." >> "$GITHUB_OUTPUT"
+            echo "body=Test build from \`${GITHUB_REF_NAME}\` (\`${SHORT_SHA}\`). Back up your world before trying it." >> "$GITHUB_OUTPUT"
           else
             echo "is_release=false" >> "$GITHUB_OUTPUT"
             echo "is_rolling_dev=false" >> "$GITHUB_OUTPUT"
@@ -202,7 +206,7 @@ jobs:
           body: ${{ steps.meta.outputs.body }}
           prerelease: ${{ steps.meta.outputs.prerelease }}
           make_latest: ${{ steps.meta.outputs.make_latest }}
-          generate_release_notes: ${{ steps.meta.outputs.is_rolling_dev != 'true' }}
+          generate_release_notes: false
           files: |
             release/haybale-*.jar
             release/haybale-*.jar.sha256
@@ -218,8 +222,8 @@ jobs:
           RELEASE_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
           SHORT_SHA="${GITHUB_SHA::7}"
           PAYLOAD="$(jq -n \
-            --arg title "Haybale ${TAG} Released" \
-            --arg desc "New Paperclip server build \`haybale-${VERSION}.jar\` (\`${SHORT_SHA}\`) is now live on GitHub Releases." \
+            --arg title "Haybale ${TAG} is out" \
+            --arg desc "New server JAR \`haybale-${VERSION}.jar\` (\`${SHORT_SHA}\`) is ready to download." \
             --arg url "$RELEASE_URL" \
             '{embeds: [{title: $title, description: $desc, url: $url, color: 16436245}]}')"
           curl -fsS -H "Content-Type: application/json" -d "$PAYLOAD" "$DISCORD_WEBHOOK_URL" || true
