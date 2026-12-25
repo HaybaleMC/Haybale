@@ -8,6 +8,12 @@ Release tags follow Paper's format: `v<mcVersion>-<build>` (for example, `v26.3-
 
 ## [Unreleased]
 
+### Added
+- **Dynamic Activation of Brain (DAB):** Added region-thread-safe distance-based AI throttling under `performance.dab` in `config/haybale.yml` (`enabled: true`, `start-distance: 12`, `max-tick-freq: 20`, `activation-dist-mod: 8`, `blacklisted-entities: []`). Smoothly scales down distant idle mob brain and goal-selector ticks while keeping nearby mobs, combat targets, injured/riding/leashed entities, and trading/sleeping/panicking/raiding villagers at full vanilla speed.
+
+### Changed
+- **Additional SMP-Safe Performance Defaults:** Enabled `villager-acquire-poi-tasks-load-chunks: false` and dedicated-server no-op particle skips (`disable-sprint-particles`, `disable-water-splash-particles`, `disable-death-particles`) in `config/canvas-worlds.yml`, plus `environment.optimize-explosions: true` and `entities.behavior.inactive-mob-goal-selector-throttle-rate: 2` in `config/paper-world-defaults.yml` for new server installs.
+
 ---
 
 ## [26.3-11] - 2026-12-24

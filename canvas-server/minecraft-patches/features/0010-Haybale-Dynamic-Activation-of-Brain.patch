@@ -1,0 +1,70 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: realpeyaj <princejohnguadz271@gmail.com>
+Date: Fri, 25 Dec 2026 18:31:53 +0800
+Subject: [PATCH] Haybale Dynamic Activation of Brain
+
+
+diff --git a/io/papermc/paper/entity/activation/ActivationRange.java b/io/papermc/paper/entity/activation/ActivationRange.java
+index 984bebad25a734aec1808659fe69d9e23e58a86c..c518bb7cca9fb8c2b45e291e5ea98a8ec18224ff 100644
+--- a/io/papermc/paper/entity/activation/ActivationRange.java
++++ b/io/papermc/paper/entity/activation/ActivationRange.java
+@@ -180,6 +180,7 @@ public final class ActivationRange {
+                 }
+ 
+                 ActivationRange.activateEntity(entity, bbByType, currentTick); // Folia & Canvas - region threading
++                io.haybale.haybale.perf.HaybaleDabController.updateEntityPriority(entity, player, currentTick); // Haybale - Dynamic Activation of Brain
+             }
+         }
+     }
+diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
+index f6a6653b70fe3bbc80d19275eb88add4174f0eff..9557bfca03cef51134b5c7b9ff3c6b8aecf557f6 100644
+--- a/net/minecraft/world/entity/Entity.java
++++ b/net/minecraft/world/entity/Entity.java
+@@ -445,6 +445,9 @@ public abstract class Entity
+     public long activatedTick = Integer.MIN_VALUE;
+     public boolean isTemporarilyActive;
+     public long activatedImmunityTick = Integer.MIN_VALUE;
++    public int haybale$activatedPriority = 1; // Haybale - Dynamic Activation of Brain
++    public int haybale$brainTickCounter = 0; // Haybale - Dynamic Activation of Brain
++    public long haybale$dabUpdatedTick = Integer.MIN_VALUE; // Haybale - Dynamic Activation of Brain
+ 
+     public void inactiveTick() {
+     }
+@@ -614,6 +617,9 @@ public abstract class Entity
+         if (this.activatedImmunityTick != Integer.MIN_VALUE) {
+             this.activatedImmunityTick += fromTickOffset;
+         }
++        if (this.haybale$dabUpdatedTick != Integer.MIN_VALUE) { // Haybale - Dynamic Activation of Brain
++            this.haybale$dabUpdatedTick += fromTickOffset;
++        }
+         if (this.pistonDeltasGameTime != Long.MIN_VALUE) {
+             this.pistonDeltasGameTime += fromRedstoneTimeOffset;
+         }
+diff --git a/net/minecraft/world/entity/Mob.java b/net/minecraft/world/entity/Mob.java
+index 502563aaf20a196d88d71e6d56dddea80f207d06..2b61cd9d99169c6add00a38c1dc55f0827d2a993 100644
+--- a/net/minecraft/world/entity/Mob.java
++++ b/net/minecraft/world/entity/Mob.java
+@@ -836,7 +836,8 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
+         // Paper end - Allow nerfed mobs to jump and float
+         this.sensing.tick();
+         int idBasedTickCount = this.tickCount + this.getId();
+-        if (idBasedTickCount % 2 != 0 && this.tickCount > 1) {
++        final int goalSelectorInterval = io.haybale.haybale.perf.HaybaleDabController.goalSelectorInterval(this); // Haybale - Dynamic Activation of Brain
++        if (idBasedTickCount % goalSelectorInterval != 0 && this.tickCount > 1) {
+             this.targetSelector.tickRunningGoals(false);
+             this.goalSelector.tickRunningGoals(false);
+         } else {
+diff --git a/net/minecraft/world/entity/ai/Brain.java b/net/minecraft/world/entity/ai/Brain.java
+index 80637fc864b209fd10184022eb0a88d1eee20c5e..331ca6f49a0fe0c12e1250632733f1b0f978365b 100644
+--- a/net/minecraft/world/entity/ai/Brain.java
++++ b/net/minecraft/world/entity/ai/Brain.java
+@@ -434,6 +434,9 @@ public class Brain<E extends LivingEntity> {
+     }
+ 
+     public void tick(final ServerLevel level, final E body) {
++        if (io.haybale.haybale.perf.HaybaleDabController.shouldThrottleBrainTick(body)) { // Haybale - Dynamic Activation of Brain
++            return;
++        }
+         this.forgetOutdatedMemories();
+         this.tickSensors(level, body);
+         this.startEachNonRunningBehavior(level, body);

@@ -1,5 +1,6 @@
 package io.haybale.haybale.compat;
 
+import io.haybale.haybale.perf.HaybaleDabController;
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
@@ -47,7 +48,8 @@ public record HaybaleCompatibilityConfig(
     boolean offRegionTpsFallbackBridge,
     Map<String, Map<HaybaleCompatibilityRegistry.BridgeType, Boolean>> bridgePluginOverrides,
     boolean recordRuntimeFailures,
-    int maxFailureSamplesPerPlugin
+    int maxFailureSamplesPerPlugin,
+    HaybaleDabController.DabConfig dab
 ) {
 
     public static final Path DEFAULT_PATH = Path.of("config", "haybale.yml");
@@ -122,6 +124,21 @@ public record HaybaleCompatibilityConfig(
             record-runtime-failures: true
             # Maximum recent failure samples retained per plugin (1..200).
             max-failure-samples-per-plugin: 25
+
+        performance:
+          # Dynamic Activation of Brain (DAB): smoothly reduces distant idle mob AI tick frequency
+          # while keeping nearby mobs, combat targets, and active villagers at full vanilla speed.
+          dab:
+            # Enable Dynamic Activation of Brain (default: true).
+            enabled: true
+            # Distance in blocks from the nearest player before AI throttling begins (default: 12).
+            start-distance: 12
+            # Maximum ticks between AI updates for distant mobs (default: 20 = 1 Hz floor).
+            max-tick-freq: 20
+            # Distance scaling exponent (higher = gentler throttling; default: 8).
+            activation-dist-mod: 8
+            # Entity types that always tick at full speed regardless of distance (e.g. ["villager", "iron_golem"]).
+            blacklisted-entities: []
         """;
 
     public enum PluginLoadingMode {
@@ -143,12 +160,58 @@ public record HaybaleCompatibilityConfig(
         blockedPlugins = normalizeNameSet(blockedPlugins);
         globalSyncApprovedPlugins = normalizeNameSet(globalSyncApprovedPlugins);
         bridgePluginOverrides = normalizeBridgeOverrides(bridgePluginOverrides);
+        dab = dab != null ? dab : HaybaleDabController.DabConfig.defaults();
         if (maxFailureSamplesPerPlugin < MIN_FAILURE_SAMPLES || maxFailureSamplesPerPlugin > MAX_FAILURE_SAMPLES) {
             throw new IllegalArgumentException(
                 "maxFailureSamplesPerPlugin must be between " + MIN_FAILURE_SAMPLES + " and " + MAX_FAILURE_SAMPLES
                     + ", got " + maxFailureSamplesPerPlugin
             );
         }
+    }
+
+    public HaybaleCompatibilityConfig(
+        final boolean enabled,
+        final boolean checkForUpdates,
+        final PluginLoadingMode pluginLoadingMode,
+        final Set<String> approvedUnmarkedPlugins,
+        final Set<String> blockedPlugins,
+        final boolean warnOnExperimentalLoad,
+        final boolean legacyAsyncSchedulerBridge,
+        final LegacySyncSchedulerMode legacySyncSchedulerMode,
+        final Set<String> globalSyncApprovedPlugins,
+        final boolean legacyTeleportAsyncBridge,
+        final boolean globalWorldTimeWeatherBridge,
+        final boolean globalWorldSettingsBridge,
+        final boolean globalConsoleCommandDispatchBridge,
+        final boolean entityCommandDispatchBridge,
+        final boolean entityStateBridge,
+        final boolean offRegionTpsFallbackBridge,
+        final Map<String, Map<HaybaleCompatibilityRegistry.BridgeType, Boolean>> bridgePluginOverrides,
+        final boolean recordRuntimeFailures,
+        final int maxFailureSamplesPerPlugin
+    ) {
+        this(
+            enabled,
+            checkForUpdates,
+            pluginLoadingMode,
+            approvedUnmarkedPlugins,
+            blockedPlugins,
+            warnOnExperimentalLoad,
+            legacyAsyncSchedulerBridge,
+            legacySyncSchedulerMode,
+            globalSyncApprovedPlugins,
+            legacyTeleportAsyncBridge,
+            globalWorldTimeWeatherBridge,
+            globalWorldSettingsBridge,
+            globalConsoleCommandDispatchBridge,
+            entityCommandDispatchBridge,
+            entityStateBridge,
+            offRegionTpsFallbackBridge,
+            bridgePluginOverrides,
+            recordRuntimeFailures,
+            maxFailureSamplesPerPlugin,
+            HaybaleDabController.DabConfig.defaults()
+        );
     }
 
     public HaybaleCompatibilityConfig(
@@ -189,7 +252,8 @@ public record HaybaleCompatibilityConfig(
             offRegionTpsFallbackBridge,
             bridgePluginOverrides,
             recordRuntimeFailures,
-            maxFailureSamplesPerPlugin
+            maxFailureSamplesPerPlugin,
+            HaybaleDabController.DabConfig.defaults()
         );
     }
 
@@ -342,8 +406,12 @@ public record HaybaleCompatibilityConfig(
             false,
             false,
             false,
+            false,
+            false,
+            Map.of(),
             true,
-            DEFAULT_MAX_FAILURE_SAMPLES
+            DEFAULT_MAX_FAILURE_SAMPLES,
+            HaybaleDabController.DabConfig.disabled()
         );
     }
 
@@ -421,7 +489,8 @@ public record HaybaleCompatibilityConfig(
         }
 
         final Map<?, ?> compatMap = getOptionalMap(rootMap, "compatibility");
-        if (compatMap == null) {
+        final Map<?, ?> performanceMap = getOptionalMap(rootMap, "performance");
+        if (compatMap == null && performanceMap == null) {
             return defaults();
         }
 
@@ -533,6 +602,15 @@ public record HaybaleCompatibilityConfig(
             "compatibility.diagnostics.max-failure-samples-per-plugin"
         );
 
+        final Map<?, ?> dabMap = getOptionalMap(performanceMap, "dab");
+        final HaybaleDabController.DabConfig dabConfig = new HaybaleDabController.DabConfig(
+            getBoolean(dabMap, "enabled", true, "performance.dab.enabled"),
+            getInt(dabMap, "start-distance", HaybaleDabController.DEFAULT_START_DISTANCE, "performance.dab.start-distance"),
+            getInt(dabMap, "max-tick-freq", HaybaleDabController.DEFAULT_MAX_TICK_FREQ, "performance.dab.max-tick-freq"),
+            getInt(dabMap, "activation-dist-mod", HaybaleDabController.DEFAULT_ACTIVATION_DIST_MOD, "performance.dab.activation-dist-mod"),
+            getStringSet(dabMap, "blacklisted-entities", "performance.dab.blacklisted-entities")
+        );
+
         return new HaybaleCompatibilityConfig(
             enabled,
             checkForUpdates,
@@ -552,7 +630,8 @@ public record HaybaleCompatibilityConfig(
             offRegionTpsFallbackBridge,
             bridgePluginOverrides,
             recordFailures,
-            maxSamples
+            maxSamples,
+            dabConfig
         );
     }
 

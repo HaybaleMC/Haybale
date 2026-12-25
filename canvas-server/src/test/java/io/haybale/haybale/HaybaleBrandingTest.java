@@ -191,5 +191,19 @@ class HaybaleBrandingTest {
 
         final var itemEntities = new io.canvasmc.canvas.WorldConfig.Entities.ItemEntities();
         assertTrue(itemEntities.itemEntitiesWaitTwoSecondsForMergeCheckAlways);
+
+        final var villagers = new io.canvasmc.canvas.WorldConfig.Entities.Villagers();
+        assertFalse(villagers.villagerAcquirePoiTasksLoadChunks);
+        assertFalse(villagers.reduceJobSitePoiSearchRange);
+        assertFalse(villagers.reduceHomePoiSearchRange);
+        assertFalse(villagers.reduceMeetingPointPoiSearchRange);
+
+        final var particles = new io.canvasmc.canvas.WorldConfig.Visuals.Particles();
+        assertTrue(particles.disableSprintParticles);
+        assertTrue(particles.disableWaterSplashParticles);
+        assertTrue(particles.disableDeathParticles);
+        assertFalse(particles.disableBubbleColumnParticles);
+        assertFalse(particles.disableFallParticles);
+        assertFalse(particles.disableNewCombatParticles);
     }
 }
