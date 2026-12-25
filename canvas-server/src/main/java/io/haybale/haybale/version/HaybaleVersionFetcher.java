@@ -141,9 +141,6 @@ public final class HaybaleVersionFetcher implements VersionFetcher {
             builder.append(text(" [" + buildInfo.gitCommit().get() + "]", INFORMATION));
         }
 
-        builder.append(text(" | ", MUTED, TextDecoration.BOLD));
-        builder.append(text(UPSTREAM_FOUNDATION, SECONDARY));
-
         if (updateStatus != null && updateStatus.state() == UpdateState.UP_TO_DATE) {
             builder.append(text(" | ", MUTED, TextDecoration.BOLD));
             builder.append(text("Up to date", BADGE_BUILD, TextDecoration.BOLD)
