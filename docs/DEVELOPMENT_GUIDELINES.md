@@ -53,8 +53,7 @@ Keep commit messages short, plain, and focused (for example: `simplify docs`, `f
    .\gradlew.bat createPaperclipJar :haybale-compat-test-plugin:jar :haybale-legacy-test-plugin:jar
    powershell -ExecutionPolicy Bypass -File .\scripts\run-integration-tests.ps1
    ```
-8. Add server software changes (features, bridges, commands, config, runtime fixes — not CI/docs chores) under `## [Unreleased]` in [CHANGELOG.md](../CHANGELOG.md).
-9. Update connected docs and repos whenever user-facing behavior changes:
+8. Update connected docs and repos whenever user-facing behavior changes:
    - `README.md` & `docs/` in `HaybaleMC/Haybale` (config, commands, tested plugins, Pterodactyl egg if startup/release layout changes).
    - [HaybaleMC/docs](https://github.com/HaybaleMC/docs) (`guide/`, `compatibility/`, `development/`) so the live docs site stays in sync.
    - [HaybaleMC/.github](https://github.com/HaybaleMC/.github) if organization links, repos, or project descriptions change.
@@ -70,7 +69,6 @@ Keep commit messages short, plain, and focused (for example: `simplify docs`, `f
    - Fix bugs in an existing Haybale `features/` patch by updating that patch instead of stacking another one.
 4. Add a test covering the fix.
 5. Rebuild patches (`--max-workers=1`) and re-run tests.
-6. Record the fix under `## [Unreleased] -> ### Fixed` in [CHANGELOG.md](../CHANGELOG.md).
 
 ---
 
@@ -90,7 +88,6 @@ Keep `upstream` set to `https://github.com/CraftCanvasMC/Canvas.git` and `origin
    ```
 5. Rebuild Haybale patches (`--max-workers=1`) and check `git diff` so upstream `base/`, `files/`, and `sources/` patches stay untouched.
 6. Run `:canvas-api:test`, `HaybaleTestSuite`, `createPaperclipJar`, `scripts/run-integration-tests.ps1`, and (for bigger updates) `scripts/run-benchmarks.ps1`.
-7. Add the upstream commit bump under `## [Unreleased] -> ### Changed` in [CHANGELOG.md](../CHANGELOG.md).
 
 ---
 
@@ -122,10 +119,9 @@ GitHub Actions (`.github/workflows/haybale-ci-release.yml`) runs tests, builds t
 
 ### Cutting a Release
 
-1. Move `## [Unreleased]` items in [CHANGELOG.md](../CHANGELOG.md) into `## [<mcVersion>-<build>] - YYYY-MM-DD`.
-2. Commit the changes.
-3. Tag it: `git tag -a v<mcVersion>-<build> -m "Haybale v<mcVersion>-<build>"`.
-4. Push `main` and the tag: `git push origin main v<mcVersion>-<build>`.
+1. Commit all changes on `main`.
+2. Tag it: `git tag -a v<mcVersion>-<build> -m "Haybale v<mcVersion>-<build>"`.
+3. Push `main` and the tag: `git push origin main v<mcVersion>-<build>`.
 
 ---
 
@@ -144,4 +140,4 @@ GitHub Actions (`.github/workflows/haybale-ci-release.yml`) runs tests, builds t
 3. Confirm upstream Canvas `base/`, `files/`, and `sources/` patches are untouched.
 4. Rebuild modified Haybale patches (`--max-workers=1`).
 5. Run `:canvas-api:test`, `HaybaleTestSuite`, and live integration tests when runtime code changed.
-6. Update [CHANGELOG.md](../CHANGELOG.md) for server changes, and keep connected docs (`README.md`, `docs/`, and [HaybaleMC/docs](https://github.com/HaybaleMC/docs)) in sync.
+6. Keep connected docs (`README.md`, `docs/`, and [HaybaleMC/docs](https://github.com/HaybaleMC/docs)) in sync.
