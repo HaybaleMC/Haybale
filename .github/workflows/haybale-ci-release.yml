@@ -80,7 +80,8 @@ jobs:
             echo "is_rolling_dev=false" >> "$GITHUB_OUTPUT"
             echo "release_tag=${TAG}" >> "$GITHUB_OUTPUT"
             echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-            if [[ "$TAG" == *-alpha* || "$TAG" == *-beta* || "$TAG" == *-rc* || "$TAG" == *-dev* ]]; then
+            CHANNEL="$(grep -E '^[[:space:]]*channel[[:space:]]*=' gradle.properties | head -n 1 | cut -d= -f2 | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')"
+            if [[ "$TAG" == *-alpha* || "$TAG" == *-beta* || "$TAG" == *-rc* || "$TAG" == *-dev* || "$CHANNEL" == "ALPHA" || "$CHANNEL" == "BETA" || "$CHANNEL" == "EXPERIMENTAL" ]]; then
               echo "prerelease=true" >> "$GITHUB_OUTPUT"
               echo "make_latest=false" >> "$GITHUB_OUTPUT"
             else
