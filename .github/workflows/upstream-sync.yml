@@ -149,7 +149,7 @@ jobs:
           fi
 
           if [ "$MERGE_EXIT" -ne 0 ] || [ -n "$(git status --porcelain)" ]; then
-            git commit --no-edit -m "chore(upstream): sync Canvas ${SHORT_SHA}"
+            git commit --no-edit -m "sync canvas ${SHORT_SHA}"
           fi
           echo "merged=true" >> "$GITHUB_OUTPUT"
 
@@ -241,7 +241,7 @@ jobs:
             if gh pr create \
               --base "${TARGET_BRANCH}" \
               --head "${BRANCH_NAME}" \
-              --title "chore(upstream): sync ${TARGET_BRANCH} ← Canvas ${SHORT_SHA}" \
+              --title "sync canvas ${SHORT_SHA} (${TARGET_BRANCH})" \
               --body "$BODY" \
               ${DRAFT_FLAG}; then
               echo "pr_opened=true" >> "$GITHUB_OUTPUT"
