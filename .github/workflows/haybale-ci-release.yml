@@ -89,10 +89,11 @@ jobs:
               echo "make_latest=true" >> "$GITHUB_OUTPUT"
             fi
             PREV_TAG="$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)"
+            JAR_PATHS=(canvas-api canvas-server build.gradle.kts settings.gradle.kts gradle.properties gradle)
             if [ -n "${PREV_TAG}" ]; then
-              CHANGES="$(git log "${PREV_TAG}..HEAD" --no-merges --pretty=format:"- %s" | grep -v '\[skip ci\]' || true)"
+              CHANGES="$(git log "${PREV_TAG}..HEAD" --no-merges --pretty=format:"- %s (%h)" -- "${JAR_PATHS[@]}" | grep -v '\[skip ci\]' || true)"
             else
-              CHANGES="$(git log -n 10 --no-merges --pretty=format:"- %s" | grep -v '\[skip ci\]' || true)"
+              CHANGES="$(git log -n 10 --no-merges --pretty=format:"- %s (%h)" -- "${JAR_PATHS[@]}" | grep -v '\[skip ci\]' || true)"
             fi
             {
               echo "body<<EOF_BODY"
