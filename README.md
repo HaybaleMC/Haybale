@@ -50,7 +50,7 @@ Canvas ticks each region on its own thread. Haybale helps Paper and Bukkit plugi
 
 ## Get Started
 
-- **[Download Haybale](https://haybalemc.github.io/downloads/)** — Stable (`26.3`) and rolling dev (`26.4.1`) Paperclip JARs (Java 25).
+- **[Download Haybale](https://haybalemc.github.io/downloads/)** — Paperclip server JARs for `26.4.1` (`main`) and `26.3` (`ver/26.3`) on Java 25.
 - **[Getting Started Guide](https://haybalemc.github.io/docs/guide/getting-started)** — Manual setup and [Pterodactyl / Pelican egg](docs/pterodactyl/egg-haybale.json).
 - **[Configuration & Bridges](https://haybalemc.github.io/docs/guide/configuration)** — Full `config/haybale.yml` reference and [bridge list](https://haybalemc.github.io/docs/guide/bridges).
 - **[Commands & Permissions](https://haybalemc.github.io/docs/guide/commands)** — `/haybale` inspection, diagnostics, and report exports.
