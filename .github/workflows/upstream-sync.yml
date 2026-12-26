@@ -42,7 +42,7 @@ jobs:
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             MATRIX="$(jq -cn --arg u "$IN_UPSTREAM" --arg t "$IN_TARGET" '{include: [{upstream: $u, target: $t}]}')"
           else
-            MATRIX='{"include":[{"upstream":"main","target":"main"},{"upstream":"dev/26.4","target":"dev/26.4"}]}'
+            MATRIX='{"include":[{"upstream":"main","target":"main"},{"upstream":"ver/26.3","target":"ver/26.3"}]}'
           fi
           echo "matrix=${MATRIX}" >> "$GITHUB_OUTPUT"
 
@@ -290,8 +290,10 @@ jobs:
           EOF
           )"
 
-          EXISTING_ISSUE="$(gh issue list --state open --search "Upstream Canvas sync (${TARGET_BRANCH} @ ${SHORT_SHA}) in:title" --json number --jq '.[0].number // empty')"
-          if [ -z "$EXISTING_ISSUE" ]; then
+          EXISTING_ISSUE="$(gh issue list --state open --search "\"Upstream Canvas sync (${TARGET_BRANCH} @\" in:title" --json number --jq '.[0].number // empty')"
+          if [ -n "$EXISTING_ISSUE" ]; then
+            gh issue edit "$EXISTING_ISSUE" --title "$TITLE" --body "$BODY"
+          else
             gh issue create --title "$TITLE" --body "$BODY"
           fi
 
