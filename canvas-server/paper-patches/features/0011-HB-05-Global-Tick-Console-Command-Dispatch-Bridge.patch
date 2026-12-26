@@ -12,10 +12,10 @@ Tests: io.haybale.haybale.compat.HaybaleApiCompatibilityTest
 Upstream-Ownership: Haybale-owned (isolated feature patch on top of Canvas)
 
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServer.java b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-index e5a6462e7c0571d3a2761be89ed133e926fbaf07..2377d6f63f85b02f12cc8aa629488363d9765d31 100644
+index 8360f10d99f0458591542326e00cd542bc46a777..1bb2b68c3c4240b5a0bc5a8948ee495b7a86b85d 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-@@ -912,6 +912,13 @@ public final class CraftServer implements Server {
+@@ -860,6 +860,13 @@ public final class CraftServer implements Server {
      public boolean dispatchCommand(CommandSender rawSender, String commandLine) {
          Preconditions.checkArgument(rawSender != null, "sender cannot be null");
          Preconditions.checkArgument(commandLine != null, "commandLine cannot be null");

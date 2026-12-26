@@ -30,7 +30,7 @@ index 6369b13e1fcdbdb25dd9d6e4d3bffdedbee4f739..35130d6b8c448677b0d67a810485e8ae
          ComponentLogger logger = ComponentLogger.logger(jul.getName());
          PluginProviderContext context = PluginProviderContextImpl.create(configuration, logger, source);
 diff --git a/src/main/java/io/papermc/paper/plugin/provider/type/spigot/SpigotPluginProviderFactory.java b/src/main/java/io/papermc/paper/plugin/provider/type/spigot/SpigotPluginProviderFactory.java
-index 58571a07c0cdc6c74ef46005c45ad4077046a9bf..d1379da153391bb6ae3966b25fd87c1bba741b4d 100644
+index 86fe5708ba9e73bec938a709056f9b1ad403e131..997d9591219f309d0090565214585356c4407d6d 100644
 --- a/src/main/java/io/papermc/paper/plugin/provider/type/spigot/SpigotPluginProviderFactory.java
 +++ b/src/main/java/io/papermc/paper/plugin/provider/type/spigot/SpigotPluginProviderFactory.java
 @@ -26,11 +26,6 @@ class SpigotPluginProviderFactory implements PluginTypeFactory<SpigotPluginProvi
@@ -54,7 +54,7 @@ index 58571a07c0cdc6c74ef46005c45ad4077046a9bf..d1379da153391bb6ae3966b25fd87c1b
 +        // Haybale end - HB-03 - plugin loading compatibility policy
  
          final List<Path> paperLibraryPaths;
-         if (configuration.getPaperPluginLoader() != null) {
+         final List<Path> pluginClasspath;
 diff --git a/src/main/java/org/bukkit/craftbukkit/util/CraftMagicNumbers.java b/src/main/java/org/bukkit/craftbukkit/util/CraftMagicNumbers.java
 index 6fc7298597e07f3fdf24ccd54dd755b83ccc5a7f..793c1b321cc7b8b57a453fd80cf8cc2a962657cf 100644
 --- a/src/main/java/org/bukkit/craftbukkit/util/CraftMagicNumbers.java

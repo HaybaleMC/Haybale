@@ -5,24 +5,24 @@ Subject: [PATCH] Haybale Safe Paper Performance Defaults
 
 
 diff --git a/src/main/java/io/papermc/paper/configuration/WorldConfiguration.java b/src/main/java/io/papermc/paper/configuration/WorldConfiguration.java
-index 90e157cf1c0ae8d5dfe2549116dccb5e888f5488..eb34b11b534a73b626781d4c47c022cc6e21b63a 100644
+index 4097410dccd851bf37e47bf869431ba2a069470b..33956d4f8d17958a80865e1a7b7a4fa0c0bd8f2c 100644
 --- a/src/main/java/io/papermc/paper/configuration/WorldConfiguration.java
 +++ b/src/main/java/io/papermc/paper/configuration/WorldConfiguration.java
-@@ -339,7 +339,7 @@ public class WorldConfiguration extends ConfigurationPart {
+@@ -620,7 +620,7 @@ public class WorldConfiguration extends ConfigurationPart {
              @Comment("The delay before retrying POI acquisition when entity navigation is stuck. This will reduce pathfinding performance impact. Measured in ticks.")
              public IntOr.Disabled stuckEntityPoiRetryDelay = new IntOr.Disabled(OptionalInt.of(200));
              @Comment("If specified, this setting controls how often to tick inactive mobs' goal selectors. Higher values reduce the performance impact of ticking mobs that are far away. Measured in ticks.")
 -            public IntOr.Disabled inactiveMobGoalSelectorThrottleRate = IntOr.Disabled.DISABLED;
 +            public IntOr.Disabled inactiveMobGoalSelectorThrottleRate = new IntOr.Disabled(OptionalInt.of(2)); // Haybale - safe SMP performance default
-         }
+             @Comment("Whether zombies try to seek out and attack villagers.")
+             public boolean zombieAggressiveTowardsVillager = true;
  
-         public TrackingRangeY trackingRangeY;
-@@ -416,7 +416,7 @@ public class WorldConfiguration extends ConfigurationPart {
-     public class Environment extends ConfigurationPart {
-         public boolean disableThunder = false;
-         public boolean disableIceAndSnow = false;
+@@ -945,7 +945,7 @@ public class WorldConfiguration extends ConfigurationPart {
+         @Comment("""
+             Instructs the server to cache entity lookups during an explosion, rather than recalculating throughout the
+             process. This speeds up explosions significantly.""")
 -        public boolean optimizeExplosions = false;
 +        public boolean optimizeExplosions = true; // Haybale - safe SMP performance default
+         @Comment("Instructs the server to completely block any knockback that occurs as a result of an explosion.")
          public boolean disableExplosionKnockback = false;
-         public boolean generateFlatBedrock = false;
-         @Comment("Fixes MC-119599. Vanilla places snow on a chunk while generating that chunk's features, so tree parts that neighbouring chunks generate into it afterwards are left without snow, causing snowless patches of leaves with straight edges at chunk borders. Vanilla also only places snow on the top block of each column, so lower leaf layers and the ground under leaves never get snow. When enabled, snow is placed again as neighbouring chunks generate their features, including on lower leaf layers and the ground under leaves. This changes world generation and only affects newly generated chunks.")
+         @Comment("Instructs the server to generate bedrock as a single flat layer.")

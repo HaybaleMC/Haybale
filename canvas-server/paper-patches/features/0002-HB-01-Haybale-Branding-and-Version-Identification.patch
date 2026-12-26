@@ -54,10 +54,10 @@ index 211c945235dcb6b2e156748ab466b80981930d59..4d59974f51a6b73ad6b9c14a6839f83a
                  metrics.addCustomChart(new Metrics.DrilldownPie("java_version", () -> {
                      Map<String, Map<String, Integer>> map = new HashMap<>();
 diff --git a/src/main/java/io/papermc/paper/PaperServerInternalAPIBridge.java b/src/main/java/io/papermc/paper/PaperServerInternalAPIBridge.java
-index ba7af8b8136e1451a2d173245e855586d33fa639..c3ed891a18f59acfbbea5586e5f969df6feb306e 100644
+index cb31a645b0d5052c90b85772cd37a9718daf4702..09f58dc9e8c161342d5f364323a97e11610e13ac 100644
 --- a/src/main/java/io/papermc/paper/PaperServerInternalAPIBridge.java
 +++ b/src/main/java/io/papermc/paper/PaperServerInternalAPIBridge.java
-@@ -203,7 +203,7 @@ public class PaperServerInternalAPIBridge implements InternalAPIBridge {
+@@ -205,7 +205,7 @@ public class PaperServerInternalAPIBridge implements InternalAPIBridge {
  
      @Override
      public VersionFetcher getVersionFetcher() {

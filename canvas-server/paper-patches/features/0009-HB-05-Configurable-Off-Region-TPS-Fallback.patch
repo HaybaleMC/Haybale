@@ -11,24 +11,48 @@ Tests: io.haybale.haybale.compat.HaybaleApiCompatibilityTest
 Upstream-Ownership: Haybale-owned (isolated feature patch on top of Canvas)
 
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServer.java b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-index 4d258be6d331f4c09cc9eafff5189d3cb55f09f6..e5a6462e7c0571d3a2761be89ed133e926fbaf07 100644
+index df55c78f61cee6a27d7497be1391f2530235dfff..8360f10d99f0458591542326e00cd542bc46a777 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-@@ -2929,7 +2929,7 @@ public final class CraftServer implements Server {
+@@ -2841,17 +2841,12 @@ public final class CraftServer implements Server {
+             }
          }
          if (!(task instanceof io.papermc.paper.threadedregions.TickRegionScheduler.RegionScheduleHandle tickHandle)) {
-             // Haybale start - HB-05 - safe synchronized global tick fallback for off-region MSPT queries when compatibility is enabled
+-            // Haybale start - HB-05 - safe synchronized global tick fallback for off-region TPS queries when compatibility is enabled
 -            if (io.haybale.haybale.compat.HaybaleCompatibilityManager.getConfig().enabled()) {
++            // Haybale start - HB-05 - safe synchronized global tick fallback for off-region MSPT queries when compatibility is enabled
 +            if (io.haybale.haybale.compat.HaybaleCompatibilityManager.shouldFallbackOffRegionTps()) {
                  final io.papermc.paper.threadedregions.TickRegionScheduler.RegionScheduleHandle globalHandle =
                      io.papermc.paper.threadedregions.RegionizedServer.getGlobalTickData();
                  if (globalHandle != null) {
-@@ -3019,7 +3019,7 @@ public final class CraftServer implements Server {
+-                    final long currTime = System.nanoTime();
+-                    return new double[] {
+-                        globalHandle.getTickReport1m(currTime).tpsData().segmentAll().average(),
+-                        globalHandle.getTickReport5m(currTime).tpsData().segmentAll().average(),
+-                        globalHandle.getTickReport15m(currTime).tpsData().segmentAll().average(),
+-                    };
++                    return globalHandle.getTickReport5s(System.nanoTime()).timePerTickData().segmentAll().average() / 1.0E6;
+                 }
+             }
+             // Haybale end - HB-05
+@@ -2915,12 +2910,17 @@ public final class CraftServer implements Server {
+             }
          }
          if (!(task instanceof io.papermc.paper.threadedregions.TickRegionScheduler.RegionScheduleHandle tickHandle)) {
-             // Haybale start - HB-05 - safe synchronized global tick fallback for off-region TPS queries when compatibility is enabled
+-            // Haybale start - HB-05 - safe synchronized global tick fallback for off-region MSPT queries when compatibility is enabled
 -            if (io.haybale.haybale.compat.HaybaleCompatibilityManager.getConfig().enabled()) {
++            // Haybale start - HB-05 - safe synchronized global tick fallback for off-region TPS queries when compatibility is enabled
 +            if (io.haybale.haybale.compat.HaybaleCompatibilityManager.shouldFallbackOffRegionTps()) {
                  final io.papermc.paper.threadedregions.TickRegionScheduler.RegionScheduleHandle globalHandle =
                      io.papermc.paper.threadedregions.RegionizedServer.getGlobalTickData();
                  if (globalHandle != null) {
+-                    return globalHandle.getTickReport5s(System.nanoTime()).timePerTickData().segmentAll().average() / 1.0E6;
++                    final long currTime = System.nanoTime();
++                    return new double[] {
++                        globalHandle.getTickReport1m(currTime).tpsData().segmentAll().average(),
++                        globalHandle.getTickReport5m(currTime).tpsData().segmentAll().average(),
++                        globalHandle.getTickReport15m(currTime).tpsData().segmentAll().average(),
++                    };
+                 }
+             }
+             // Haybale end - HB-05

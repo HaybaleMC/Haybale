@@ -6,10 +6,10 @@ Subject: [PATCH] HB-05 Entity Command Dispatch, Read-Only TickManager, and
 
 
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServer.java b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-index 2377d6f63f85b02f12cc8aa629488363d9765d31..e7fe66d93b278bc1ea4bc6f513d88a92333ebc51 100644
+index 1bb2b68c3c4240b5a0bc5a8948ee495b7a86b85d..49d09f025d5754177197eacc7834af5635bc0c40 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-@@ -918,6 +918,13 @@ public final class CraftServer implements Server {
+@@ -866,6 +866,13 @@ public final class CraftServer implements Server {
              && io.haybale.haybale.compat.HaybaleCompatibilityManager.tryDispatchConsoleCommandToGlobalTick(() -> this.dispatchCommand(rawSender, commandLine))) {
              return true;
          }
@@ -89,10 +89,10 @@ index ff4680dcb1be3e765fab8af09e8d1c9655304792..689163ed60b71595580c1eda89ccf382
      }
  }
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-index b12470bd33e063b9ed1639761780be0e099e48b1..c81c7c1f99a82be1067e6988c73bbe8daf1bccca 100644
+index b08a6b0efc6134936301de8c794cb4b6b84e203d..2b475bff1e0ac6183347216fd087f6deba789edc 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-@@ -647,6 +647,12 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -630,6 +630,12 @@ public class CraftWorld extends CraftRegionAccessor implements World {
  
      @Override
      public void setChunkForceLoaded(int x, int z, boolean forced) {

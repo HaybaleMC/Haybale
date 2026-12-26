@@ -137,11 +137,11 @@ class HaybaleBrandingTest {
         final ServerBuildInfoImpl prereleaseInfo = new ServerBuildInfoImpl(
             ServerBuildInfo.BRAND_HAYBALE_ID,
             "Haybale",
-            "26.3",
-            "26.3",
+            "26.4",
+            "26.4",
             OptionalInt.empty(),
             Instant.EPOCH,
-            Optional.of("v26.3-alpha.1"),
+            Optional.of("v26.4-alpha.1"),
             Optional.of("42cde3b"),
             Optional.of("Haybale"),
             Optional.of("https://github.com/HaybaleMC/Haybale"),
@@ -150,7 +150,7 @@ class HaybaleBrandingTest {
         final String prereleaseText = PlainTextComponentSerializer.plainText().serialize(
             HaybaleVersionFetcher.buildVersionComponent(prereleaseInfo)
         );
-        assertTrue(prereleaseText.contains("v26.3-alpha.1 [42cde3b]"), prereleaseText);
+        assertTrue(prereleaseText.contains("v26.4-alpha.1 [42cde3b]"), prereleaseText);
         assertFalse(prereleaseText.contains("-DEV"), prereleaseText);
     }
 

@@ -1,9 +1,9 @@
 package io.haybale.haybale.commands;
 
 import com.mojang.brigadier.Command;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
+import net.minecraft.commands.arguments.StringArgument;
 import io.haybale.haybale.compat.PluginCompatibilityStatus;
 import io.haybale.haybale.compat.HaybaleCompatibilityConfig;
 import io.haybale.haybale.compat.HaybaleCompatibilityManager;
@@ -81,7 +81,7 @@ public final class CompatibilitySubCommand implements HaybaleSubCommand {
                 }))
             .then(LiteralArgumentBuilder.<CommandSourceStack>literal("inspect")
                 .requires(HaybaleCommands.permission("compatibility.inspect"))
-                .then(RequiredArgumentBuilder.<CommandSourceStack, String>argument("plugin", StringArgumentType.word())
+                .then(RequiredArgumentBuilder.<CommandSourceStack, String>argument("plugin", StringArgument.word())
                     .suggests((cmdContext, builder) -> {
                         final String remaining = builder.getRemainingLowerCase();
                         for (final HaybaleCompatibilityRegistry.PluginRecord record : HaybaleCompatibilityManager.getRegistry().getAllRecords()) {
@@ -92,7 +92,7 @@ public final class CompatibilitySubCommand implements HaybaleSubCommand {
                         return builder.buildFuture();
                     })
                     .executes(cmdContext -> {
-                        final String target = StringArgumentType.getString(cmdContext, "plugin");
+                        final String target = StringArgument.getString(cmdContext, "plugin");
                         cmdContext.getSource().getBukkitSender().sendMessage(
                             buildInspectComponent(target, HaybaleCompatibilityManager.getRegistry())
                         );

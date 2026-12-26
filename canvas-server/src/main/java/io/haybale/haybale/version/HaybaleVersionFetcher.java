@@ -26,7 +26,7 @@ import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
-import oshi.SystemInfo;
+import oshi.spi.SystemInfoFactory;
 
 import static net.kyori.adventure.text.Component.text;
 
@@ -364,7 +364,7 @@ public final class HaybaleVersionFetcher implements VersionFetcher {
         private static @Nullable String detectProcessorName() {
             try {
                 final String normalized = normalizeProcessorName(
-                    new SystemInfo().getHardware().getProcessor().getProcessorIdentifier().getName()
+                    SystemInfoFactory.create().getHardware().getProcessor().getProcessorIdentifier().getName()
                 );
                 if (normalized != null) {
                     return normalized;
