@@ -104,6 +104,7 @@ jobs:
 
           # Always keep Haybale-owned community/branding/workflow files intact on merge conflicts
           HAYBALE_OWNED=(
+            "LICENSE"
             "README.md"
             "CONTRIBUTING.md"
             "SECURITY.md"
