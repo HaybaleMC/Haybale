@@ -1,0 +1,186 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: realpeyaj <princejohnguadz271@gmail.com>
+Date: Mon, 28 Dec 2026 14:57:08 +0800
+Subject: [PATCH] Haybale Fire Bukkit Teleport And World Change Events
+
+
+diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
+index f863eb75e67705e220bc84de3e54065d990613f0..c6dd4b57fb07301ac83b423f40f043039897ac06 100644
+--- a/net/minecraft/server/level/ServerPlayer.java
++++ b/net/minecraft/server/level/ServerPlayer.java
+@@ -1900,11 +1900,12 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+             ServerPlayer.this.setDeltaMovement(Vec3.ZERO);
+             // placeInAsync will update the world
+ 
++            final ServerLevel finalRespawnWorld = ((org.bukkit.craftbukkit.CraftWorld)spawnLocAtomic.get().getWorld()).getHandle(); // Canvas - region threading // Haybale - fire PlayerChangedWorldEvent
+             this.placeInAsync(
+                 origin,
+                 // use the load chunk flag just in case the spawn loc isn't loaded, and to ensure the chunks
+                 // stay loaded for a bit with the teleport ticket
+-                ((org.bukkit.craftbukkit.CraftWorld)spawnLocAtomic.get().getWorld()).getHandle(), // Canvas - region threading
++                finalRespawnWorld, // Canvas - region threading
+                 TELEPORT_FLAG_LOAD_CHUNK | TELEPORT_FLAGS_PLAYER_RESPAWN,
+                 passengerTree, // note: we expect this to just be the player, no passengers
+                 (_) -> {
+@@ -1930,6 +1931,19 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+                     ServerPlayer.this.connection.restartClientLoadTimerAfterRespawn();
+                     // now the respawn logic is complete
+ 
++                    // Haybale start - fire PlayerChangedWorldEvent on destination region thread after cross-world respawn
++                    if (
++                        origin != finalRespawnWorld &&
++                        ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(ServerPlayer.this) &&
++                        org.bukkit.event.player.PlayerChangedWorldEvent.getHandlerList().getRegisteredListeners().length > 0
++                    ) {
++                        new org.bukkit.event.player.PlayerChangedWorldEvent(
++                            ServerPlayer.this.getBukkitEntity(),
++                            origin.getWorld()
++                        ).callEvent();
++                    }
++                    // Haybale end - fire PlayerChangedWorldEvent on destination region thread after cross-world respawn
++
+                     // last, call the function callback
+                     if (respawnComplete != null) {
+                         respawnComplete.accept(ServerPlayer.this);
+diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
+index 9557bfca03cef51134b5c7b9ff3c6b8aecf557f6..dfb171058e950d98eab5715364413a8e399931c9 100644
+--- a/net/minecraft/world/entity/Entity.java
++++ b/net/minecraft/world/entity/Entity.java
+@@ -4936,49 +4936,87 @@ public abstract class Entity
+         final ServerLevel originWorld = (ServerLevel) this.level();
+ 
+         boolean isSameRegion = isIsSameRegion(destination, pos, teleportFlags);
+-        final boolean shouldCallEvents =
++        // Haybale start - fire Bukkit PlayerTeleportEvent alongside Canvas EntityTeleportAsyncEvent
++        final boolean hasEntityTeleportListeners =
+             callEvents &&
+-            // this is purely so we don't do unneeded event calls and we don't run checks twice for no reason
+-            // TODO - any other events should be added here too, that way we can properly verify validation of the event POST
+             io.canvasmc.canvas.event.EntityTeleportAsyncEvent.getHandlerList().getRegisteredListeners().length > 0;
++        final boolean hasPlayerTeleportListeners =
++            callEvents &&
++            this instanceof ServerPlayer &&
++            org.bukkit.event.player.PlayerTeleportEvent.getHandlerList().getRegisteredListeners().length > 0;
++        final boolean shouldCallEvents = hasEntityTeleportListeners || hasPlayerTeleportListeners;
+ 
+         if (shouldCallEvents) {
+             // we have listeners, call
+             final org.bukkit.Location bukkitFrom = new org.bukkit.Location(originWorld.getWorld(), currPos.x, currPos.y, currPos.z, this.getYRot(), this.getXRot());
+-            final org.bukkit.Location bukkitTo = new org.bukkit.Location(destination.getWorld(), pos.x, pos.y, pos.z, yaw == null ? this.getYRot() : yaw, pitch == null ? this.getXRot() : pitch);
++            org.bukkit.Location bukkitTo = new org.bukkit.Location(destination.getWorld(), pos.x, pos.y, pos.z, yaw == null ? this.getYRot() : yaw, pitch == null ? this.getXRot() : pitch);
+ 
+-            final io.canvasmc.canvas.event.EntityTeleportAsyncEvent teleportAsyncEvent =
+-                new io.canvasmc.canvas.event.EntityTeleportAsyncEvent(this.getBukkitEntity(), bukkitFrom, bukkitTo, cause);
++            if (hasEntityTeleportListeners) {
++                final io.canvasmc.canvas.event.EntityTeleportAsyncEvent teleportAsyncEvent =
++                    new io.canvasmc.canvas.event.EntityTeleportAsyncEvent(this.getBukkitEntity(), bukkitFrom, bukkitTo, cause);
+ 
+-            if (!teleportAsyncEvent.callEvent()) {
+-                // event was cancelled
++                if (!teleportAsyncEvent.callEvent()) {
++                    // event was cancelled
+ 
+-                // essentially, there shouldn't be a transfer state already here unless it's a plugin transfer state
+-                final io.canvasmc.canvas.threadedregions.world.entities.EntityRegionTransferState previousTransferState = getRegionTransferState();
+-                if (previousTransferState instanceof io.canvasmc.canvas.threadedregions.world.entities.EntityRegionTransferState.PluginTeleportAsyncState) {
+-                    clearRegionTransferState();
+-                }
+-                else if (previousTransferState != null) {
+-                    throw new IllegalStateException("Teleport event was cancelled, but transfer state was present? Currently: " + previousTransferState);
++                    // essentially, there shouldn't be a transfer state already here unless it's a plugin transfer state
++                    final io.canvasmc.canvas.threadedregions.world.entities.EntityRegionTransferState previousTransferState = getRegionTransferState();
++                    if (previousTransferState instanceof io.canvasmc.canvas.threadedregions.world.entities.EntityRegionTransferState.PluginTeleportAsyncState) {
++                        clearRegionTransferState();
++                    }
++                    else if (previousTransferState != null) {
++                        throw new IllegalStateException("Teleport event was cancelled, but transfer state was present? Currently: " + previousTransferState);
++                    }
++
++                    return AsyncTeleportResult.EVENT_CANCELLATION;
+                 }
+ 
+-                return AsyncTeleportResult.EVENT_CANCELLATION;
++                // set the new teleport location
++                final org.bukkit.Location resultLocation = teleportAsyncEvent.getTo();
++                if (resultLocation != null) {
++                    pos = new Vec3(resultLocation.x(), resultLocation.y(), resultLocation.z());
++                    destination = resultLocation.getWorld() == null ? destination : ((org.bukkit.craftbukkit.CraftWorld) resultLocation.getWorld()).getHandle();
++                    yaw = resultLocation.getYaw();
++                    pitch = resultLocation.getPitch();
++                    bukkitTo = new org.bukkit.Location(destination.getWorld(), pos.x, pos.y, pos.z, yaw, pitch);
++                    isSameRegion = isIsSameRegion(destination, pos, teleportFlags);
++                }
+             }
+ 
+-            // set the new teleport location
+-            final org.bukkit.Location resultLocation = teleportAsyncEvent.getTo();
++            if (hasPlayerTeleportListeners) {
++                final org.bukkit.event.player.PlayerTeleportEvent playerTeleportEvent =
++                    new org.bukkit.event.player.PlayerTeleportEvent(
++                        ((ServerPlayer) this).getBukkitEntity(),
++                        bukkitFrom.clone(),
++                        bukkitTo.clone(),
++                        cause
++                    );
++
++                if (!playerTeleportEvent.callEvent()) {
++                    final io.canvasmc.canvas.threadedregions.world.entities.EntityRegionTransferState previousTransferState = getRegionTransferState();
++                    if (previousTransferState instanceof io.canvasmc.canvas.threadedregions.world.entities.EntityRegionTransferState.PluginTeleportAsyncState) {
++                        clearRegionTransferState();
++                    }
++                    else if (previousTransferState != null) {
++                        throw new IllegalStateException("Teleport event was cancelled, but transfer state was present? Currently: " + previousTransferState);
++                    }
+ 
+-            pos = new Vec3(teleportAsyncEvent.getTo().x(), teleportAsyncEvent.getTo().y(), teleportAsyncEvent.getTo().z());
+-            destination = resultLocation.getWorld() == null ? destination : ((org.bukkit.craftbukkit.CraftWorld) resultLocation.getWorld()).getHandle();
+-            yaw = resultLocation.getYaw();
+-            pitch = resultLocation.getPitch();
++                    return AsyncTeleportResult.EVENT_CANCELLATION;
++                }
+ 
+-            // recheck same region after events are called, position might be changed
+-            isSameRegion = isIsSameRegion(destination, pos, teleportFlags);
++                final org.bukkit.Location eventTo = playerTeleportEvent.getTo();
++                if (eventTo != null && !eventTo.equals(bukkitTo) && eventTo.getWorld() instanceof org.bukkit.craftbukkit.CraftWorld craftDest) {
++                    destination = craftDest.getHandle();
++                    pos = new Vec3(eventTo.getX(), eventTo.getY(), eventTo.getZ());
++                    yaw = eventTo.getYaw();
++                    pitch = eventTo.getPitch();
++                    isSameRegion = isIsSameRegion(destination, pos, teleportFlags);
++                }
++            }
+ 
+             // if plugin did something funky, kill
+             canvas$ensureCanTeleportAsync(destination, pos, teleportFlags);
+         }
++        // Haybale end - fire Bukkit PlayerTeleportEvent alongside Canvas EntityTeleportAsyncEvent
+ 
+         // verify and set the transfer state
+         final io.canvasmc.canvas.threadedregions.world.entities.EntityRegionTransferState previousTransferState = getRegionTransferState();
+@@ -5101,6 +5139,25 @@ public abstract class Entity
+                 serverPlayer.refresh(false);
+             }
+ 
++            // Haybale start - fire PlayerChangedWorldEvent on destination region thread after cross-world teleportAsync
++            if (
++                originWorld != finalLevelDest &&
++                org.bukkit.event.player.PlayerChangedWorldEvent.getHandlerList().getRegisteredListeners().length > 0
++            ) {
++                for (final EntityTreeNode node : fullPassengerTree) {
++                    if (
++                        node.root instanceof ServerPlayer changedPlayer &&
++                        ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(changedPlayer)
++                    ) {
++                        new org.bukkit.event.player.PlayerChangedWorldEvent(
++                            changedPlayer.getBukkitEntity(),
++                            originWorld.getWorld()
++                        ).callEvent();
++                    }
++                }
++            }
++            // Haybale end - fire PlayerChangedWorldEvent on destination region thread after cross-world teleportAsync
++
+             // now we need to run teleport completion for the teleport call
+             if (teleportComplete != null) {
+                 teleportComplete.accept(entity);
