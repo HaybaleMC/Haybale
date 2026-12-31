@@ -5,48 +5,48 @@ Subject: [PATCH] Haybale Fire Bukkit Teleport And World Change Events
 
 
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 54dc89ad98b76e740b567519191211d6204fc330..46141f3a8fc68ec5f93b2a657b13a4d40be83166 100644
+index 4d9837218b62b5d3e25b16fe49fc470860aa6422..6df243b34adf299cc3ba27ed4853405d9a949f8f 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -1960,11 +1960,12 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
-             ServerPlayer.this.setDeltaMovement(Vec3.ZERO);
-             // placeInAsync will update the world
+@@ -2116,11 +2116,12 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+         ServerPlayer.this.setDeltaMovement(Vec3.ZERO);
  
-+            final ServerLevel finalRespawnWorld = ((org.bukkit.craftbukkit.CraftWorld)spawnLocAtomic.get().getWorld()).getHandle(); // Canvas - region threading // Haybale - fire PlayerChangedWorldEvent
-             this.placeInAsync(
-                 origin,
-                 // use the load chunk flag just in case the spawn loc isn't loaded, and to ensure the chunks
-                 // stay loaded for a bit with the teleport ticket
--                ((org.bukkit.craftbukkit.CraftWorld)spawnLocAtomic.get().getWorld()).getHandle(), // Canvas - region threading
-+                finalRespawnWorld, // Canvas - region threading
-                 TELEPORT_FLAG_LOAD_CHUNK | TELEPORT_FLAGS_PLAYER_RESPAWN,
-                 passengerTree, // note: we expect this to just be the player, no passengers
-                 (_) -> {
-@@ -1990,6 +1991,19 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
-                     ServerPlayer.this.connection.restartClientLoadTimerAfterRespawn();
-                     // now the respawn logic is complete
+         // placeInAsync will update the world
++        final ServerLevel finalRespawnWorld = ((org.bukkit.craftbukkit.CraftWorld) eventLocation.getWorld()).getHandle(); // Haybale - fire PlayerChangedWorldEvent
+         this.placeInAsync(
+             origin,
+             // use the load chunk flag just in case the spawn loc isn't loaded, and to ensure the chunks
+             // stay loaded for a bit with the teleport ticket
+-            ((org.bukkit.craftbukkit.CraftWorld) eventLocation.getWorld()).getHandle(),
++            finalRespawnWorld,
+             TELEPORT_FLAG_LOAD_CHUNK | TELEPORT_FLAGS_PLAYER_RESPAWN,
+             passengerTree, // note: we expect this to just be the player, no passengers
+             (_) -> {
+@@ -2144,6 +2145,19 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+                 ServerPlayer.this.connection.restartClientLoadTimerAfterRespawn();
+                 // now the respawn logic is complete
  
-+                    // Haybale start - fire PlayerChangedWorldEvent on destination region thread after cross-world respawn
-+                    if (
-+                        origin != finalRespawnWorld &&
-+                        ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(ServerPlayer.this) &&
-+                        org.bukkit.event.player.PlayerChangedWorldEvent.getHandlerList().getRegisteredListeners().length > 0
-+                    ) {
-+                        new org.bukkit.event.player.PlayerChangedWorldEvent(
-+                            ServerPlayer.this.getBukkitEntity(),
-+                            origin.getWorld()
-+                        ).callEvent();
-+                    }
-+                    // Haybale end - fire PlayerChangedWorldEvent on destination region thread after cross-world respawn
++                // Haybale start - fire PlayerChangedWorldEvent on destination region thread after cross-world respawn
++                if (
++                    origin != finalRespawnWorld &&
++                    ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(ServerPlayer.this) &&
++                    org.bukkit.event.player.PlayerChangedWorldEvent.getHandlerList().getRegisteredListeners().length > 0
++                ) {
++                    new org.bukkit.event.player.PlayerChangedWorldEvent(
++                        ServerPlayer.this.getBukkitEntity(),
++                        origin.getWorld()
++                    ).callEvent();
++                }
++                // Haybale end - fire PlayerChangedWorldEvent on destination region thread after cross-world respawn
 +
-                     // last, call the function callback
-                     if (respawnComplete != null) {
-                         respawnComplete.accept(ServerPlayer.this);
+                 // last, call the function callback
+                 if (respawnComplete != null) {
+                     respawnComplete.accept(ServerPlayer.this);
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 81e7d2c60ce3e8f1101f7429ec5a1da768623858..96f4e00adc827df8b8e37b4edc84bd0298d8ace2 100644
+index 8d67c110b6a8fd1d6c14ec75afc425d92c6c1ba0..5ff9e835845a9d7886509184c84634e8f2a0bbb8 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -4947,38 +4947,76 @@ public abstract class Entity
+@@ -4955,38 +4955,76 @@ public abstract class Entity
          final ServerLevel originWorld = (ServerLevel) this.level();
  
          boolean isSameRegion = isIsSameRegion(destination, pos, teleportFlags);
@@ -137,7 +137,7 @@ index 81e7d2c60ce3e8f1101f7429ec5a1da768623858..96f4e00adc827df8b8e37b4edc84bd02
  
          // verify and set the transfer state
          final io.canvasmc.canvas.threadedregions.world.entities.EntityRegionTransferState previousTransferState = getRegionTransferState();
-@@ -5101,6 +5139,25 @@ public abstract class Entity
+@@ -5109,6 +5147,25 @@ public abstract class Entity
                  serverPlayer.refresh(false);
              }
  

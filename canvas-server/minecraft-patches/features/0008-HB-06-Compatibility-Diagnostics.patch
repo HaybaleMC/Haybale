@@ -11,10 +11,10 @@ Tests: io.haybale.haybale.compat.HaybaleDiagnosticsTest
 Upstream-Ownership: Haybale-owned (isolated feature patch on top of Canvas)
 
 diff --git a/io/papermc/paper/threadedregions/RegionizedServer.java b/io/papermc/paper/threadedregions/RegionizedServer.java
-index 88d9ac8adf6059092a498bc823d1b8ad32dc6398..8583beda75edd0e920b79fb0850b2f20e04d11c9 100644
+index d6bdd1ae59c2db6e87f899adf13b539656efac60..c0ff3b19629442544e6fc601c2d7306c846e81dc 100644
 --- a/io/papermc/paper/threadedregions/RegionizedServer.java
 +++ b/io/papermc/paper/threadedregions/RegionizedServer.java
-@@ -168,6 +168,7 @@ public final class RegionizedServer {
+@@ -169,6 +169,7 @@ public final class RegionizedServer {
      public static void ensureGlobalTickThread(final String reason) {
          if (!isGlobalTickThread()) {
              LOGGER.error(reason, new Throwable()); // Canvas - log ts like TickThread does

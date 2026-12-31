@@ -1679,10 +1679,10 @@ index 7d5c16c513605ac149d8ce55d0cfe54a837bdb18..4023b9101358734199186a7128e987d9
          // Canvas start - region threading
          // this.playerList.removeAll(this.isRestarting); // Paper
 diff --git a/io/papermc/paper/threadedregions/RegionizedServer.java b/io/papermc/paper/threadedregions/RegionizedServer.java
-index a9490bd371d47355ad710fd29918186dcde9d471..88d9ac8adf6059092a498bc823d1b8ad32dc6398 100644
+index f26e072cf30401a3397a36a503f219f6b153f044..d6bdd1ae59c2db6e87f899adf13b539656efac60 100644
 --- a/io/papermc/paper/threadedregions/RegionizedServer.java
 +++ b/io/papermc/paper/threadedregions/RegionizedServer.java
-@@ -297,6 +297,8 @@ public final class RegionizedServer {
+@@ -298,6 +298,8 @@ public final class RegionizedServer {
              this.globalTick(world, tickCount);
          }
  
@@ -1817,7 +1817,7 @@ index eebe15316088f7d32595cc7c235c89a6812b5641..1d7b61848df8b94060d97857d47b7ae5
              if (BuiltInRegistries.REGISTRY.keySet().isEmpty()) {
                  throw new IllegalStateException("Unable to load registries");
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 46a4174223ce963f56c8629e7a448ea12274add6..c09b664ceff34fdbf044b2ece7f7f967bd8266c9 100644
+index d44901b6176c7109a6d8ab745726499e88f7e010..4a665dc8d8b376afa968da8a69c1cabf94c82498 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -1284,6 +1284,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
