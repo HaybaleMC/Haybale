@@ -1,63 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Dueris <duerismc@gmail.com>
-Date: Fri, 25 Dec 2026 13:09:01 -0800
+Date: Mon, 28 Dec 2026 23:16:00 -0800
 Subject: [PATCH] Region Threading
 
-This patch and its contents is comprised of the following:
- - The initial region threading base patch, authored by SpottedLeaf <Spottedleaf@users.noreply.github.com>, annotated
-   with "// Folia..." comments.
-   - This patch has been modified from its original form by author Dueris <duerismc@gmail.com> of CanvasMC, with
-     cleanups of imports, annotations, comments, removal of dead code, typo fixes, etc, of which are not annotated with
-     "// Canvas ..." comments, given these are formatting fixes and meant to preserve the cleanliness of the repository
-     code. It was felt that adding these "// Canvas" comments for wherever we did a typo fix or import or annotation,
-     etc, would defeat the purpose of the cleanup, given we would be cluttering it with more comments for a very small
-     diff that is intended to clean things up.
- - Fixes provided by CanvasMC including bug fixes, crash fixes, behavioral issues, rewrites of various Vanilla systems,
-   restorations of APIs provided by PaperMC that were disabled by Folia, and additions to new API for the region
-   threading environment, annotated with "// Canvas..." comments
- - Fixes provided by LuminolMC including a few minor bug fixes annotated with "// Luminol..." comments
-
- The licenses for all 3 projects can be found in the directory "/canvas-server/src/main/resources", containing the Canvas
- license, Luminol license, and Folia license
-
- Note: The credits shown below relating to Luminol are directed towards the "LuminolCustomArchive" repository. This is to
- provide access to the referenced files, given the Luminol repository was taken down by its maintainers, no longer
- accessible. The organization owner "LuminolCustomArchived" will be used throughout this commit description to outline
- what patches were intentionally derived from, based on, or ported from LuminolMC and it's products.
-
- Canvas combines all patches *except* the "0007-Region-profiler" patch in Folia due to the structure of this repository
- already incorporating all Folia changes, maintained as a Paper fork.
-
- The directory shown below contains all patches derived from Folia merged together in this patch:
- - https://github.com/PaperMC/Folia/tree/ver/26.2.x/folia-server/minecraft-patches/features
-
- The patch in question excluded from Canvas' repository is:
- - https://github.com/PaperMC/Folia/blob/ver/26.2.x/folia-server/minecraft-patches/features/0007-Region-profiler.patch
-
- All Folia-derived sources are attributed with "// Folia..." comments. Credit for the original implementation belongs to
- SpottedLeaf <Spottedleaf@users.noreply.github.com>. The code at the time of writing has already diverged from it's
- original form through cleanups, formatting improvements, typo fixes, etc, and is expected to continue to diverge over
- time. Non-formatting modifications are attributed in this patch file and in-source using the appropriate comments.
-
- For files deriving from "io/papermc/paper/threadedregions", imports added by CanvasMC are added to the respective import
- section of the Java class files, not included as the FQCN in the annotated changes provided by CanvasMC. These import
- statements, starting with "import ...;" are not annotated with `// Canvas...` comments.
-
- The branch target for the above Folia sources is "ver/26.2.x" at the time of writing. Folia changes will be upstreamed
- into Canvas over the course of both Folia and Canvas' development, and the target branch will be updated accordingly.
- If this target branch accidentally becomes outdated, whether it be missed when updating Minecraft versions or some other
- reason, please inform the CanvasMC team through our discord or open an issue report, and we will resolve the outdated
- comment ASAP.
-
- The patches directly and intentionally derived or based from Luminol to the best of my knowledge at the time of writing
- are stated below:
- - https://github.com/LuminolCustomArchive/Luminol/blob/dev/26.2/luminol-server/minecraft-patches/features/0002-Correct-player-respawn-place.patch
- - https://github.com/LuminolCustomArchive/Luminol/blob/dev/26.2/luminol-server/minecraft-patches/features/0022-Teleport-async-if-entity-was-moving-to-another-regio.patch
-   - According to the author of https://github.com/CraftCanvasMC/Canvas/pull/164, BaconCat1, some of the code is from
-     him, some from Luminol. Attribution has been provided in the patched source variant of the PR in question too, see
-     Level.java for the related attribution to LuminolMC regarding this patch.
-
- This list and description of the patch will be updated over time as new developments are made.
 
 diff --git a/ca/spottedleaf/concurrentutil/scheduler/SchedulableTick.java b/ca/spottedleaf/concurrentutil/scheduler/SchedulableTick.java
 index f2eee66aa0fbe23f509b3287e4eb1d068376744a..a8231195ad6e3e450daa927041dfb57f5582705a 100644
@@ -6035,10 +5980,10 @@ index 0000000000000000000000000000000000000000..ccfbec958e65b8cccabd5d6421ab9de5
 +}
 diff --git a/io/papermc/paper/threadedregions/RegionizedServer.java b/io/papermc/paper/threadedregions/RegionizedServer.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..a9490bd371d47355ad710fd29918186dcde9d471
+index 0000000000000000000000000000000000000000..f26e072cf30401a3397a36a503f219f6b153f044
 --- /dev/null
 +++ b/io/papermc/paper/threadedregions/RegionizedServer.java
-@@ -0,0 +1,674 @@
+@@ -0,0 +1,692 @@
 +package io.papermc.paper.threadedregions;
 +
 +import ca.spottedleaf.common.util.TimeUtil;
@@ -6047,6 +5992,7 @@ index 0000000000000000000000000000000000000000..a9490bd371d47355ad710fd29918186d
 +import ca.spottedleaf.moonrise.common.util.TickThread;
 +import com.mojang.logging.LogUtils;
 +import io.canvasmc.canvas.threadedregions.world.entities.EnderPearls;
++import io.canvasmc.canvas.util.Util;
 +import io.papermc.paper.adventure.providers.ClickCallbackProviderImpl;
 +import io.papermc.paper.configuration.GlobalConfiguration;
 +import io.papermc.paper.threadedregions.scheduler.FoliaGlobalRegionScheduler;
@@ -6075,6 +6021,7 @@ index 0000000000000000000000000000000000000000..a9490bd371d47355ad710fd29918186d
 +import net.minecraft.server.level.ServerLevel;
 +import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
 +import net.minecraft.server.network.ServerGamePacketListenerImpl;
++import net.minecraft.util.RandomSource;
 +import net.minecraft.world.Stopwatches;
 +import net.minecraft.world.clock.ServerClockManager;
 +import net.minecraft.world.level.gamerules.GameRuleMap;
@@ -6096,15 +6043,14 @@ index 0000000000000000000000000000000000000000..a9490bd371d47355ad710fd29918186d
 +    private static final RegionizedServer INSTANCE = new RegionizedServer();
 +
 +    public final RegionizedTaskQueue taskQueue = new RegionizedTaskQueue();
++    public final PacketProcessor packetProcessor = new PacketProcessor(null);
 +
 +    public final CopyOnWriteArrayList<ServerLevel> worlds = new CopyOnWriteArrayList<>();
 +    public final CopyOnWriteArrayList<Connection> connections = new CopyOnWriteArrayList<>();
 +
 +    private final MultiThreadedQueue<Runnable> globalTickQueue = new MultiThreadedQueue<>();
-+
++    private final RandomSource threadUnsafeRandomSource = io.canvasmc.canvas.GlobalConfiguration.createFastRandom();
 +    private final GlobalTickTickHandle tickHandle = new GlobalTickTickHandle(this);
-+
-+    public final PacketProcessor packetProcessor = new PacketProcessor(null);
 +
 +    public static RegionizedServer getInstance() {
 +        return INSTANCE;
@@ -6308,8 +6254,8 @@ index 0000000000000000000000000000000000000000..a9490bd371d47355ad710fd29918186d
 +        ++this.tickCount;
 +
 +        // expire invalid click command callbacks
-+        ClickCallbackProviderImpl.ADVENTURE_CLICK_MANAGER.handleQueue((int)this.tickCount); // Paper // Folia - region threading - moved to global tick
-+        ClickCallbackProviderImpl.DIALOG_CLICK_MANAGER.handleQueue((int)this.tickCount); // Paper // Folia - region threading - moved to global tick
++        ClickCallbackProviderImpl.ADVENTURE_CLICK_MANAGER.handleQueue((int) this.tickCount); // Paper // Folia - region threading - moved to global tick
++        ClickCallbackProviderImpl.DIALOG_CLICK_MANAGER.handleQueue((int) this.tickCount); // Paper // Folia - region threading - moved to global tick
 +
 +        // scheduler
 +        ((FoliaGlobalRegionScheduler)Bukkit.getGlobalRegionScheduler()).tick();
@@ -6383,8 +6329,8 @@ index 0000000000000000000000000000000000000000..a9490bd371d47355ad710fd29918186d
 +        ensureGlobalTickThread("Cannot save global data async");
 +
 +        final MinecraftServer server = MinecraftServer.getServer();
-+        final io.canvasmc.canvas.GlobalConfiguration.Autosave autosaveConfig =
-+            io.canvasmc.canvas.GlobalConfiguration.getInstance().autosave;
++        final io.canvasmc.canvas.GlobalConfiguration.Autosave
++            autosaveConfig = io.canvasmc.canvas.GlobalConfiguration.getInstance().autosave;
 +
 +        final long periodNanos = io.canvasmc.canvas.GlobalConfiguration.AUTOSAVE_SPAN.getValue().asNanoSpan();
 +        if (periodNanos <= 0 && !force) return;
@@ -6466,8 +6412,8 @@ index 0000000000000000000000000000000000000000..a9490bd371d47355ad710fd29918186d
 +    public void autosaveSafeWorldData(final boolean force, final boolean sync, final ServerLevel level) {
 +        ensureGlobalTickThread("Cannot save global world data async");
 +
-+        final io.canvasmc.canvas.GlobalConfiguration.Autosave autosaveConfig =
-+            io.canvasmc.canvas.GlobalConfiguration.getInstance().autosave;
++        final io.canvasmc.canvas.GlobalConfiguration.Autosave
++            autosaveConfig = io.canvasmc.canvas.GlobalConfiguration.getInstance().autosave;
 +
 +        final long periodNanos = io.canvasmc.canvas.GlobalConfiguration.AUTOSAVE_SPAN.getValue().asNanoSpan();
 +        if (periodNanos <= 0 && !force) return;
@@ -6548,10 +6494,10 @@ index 0000000000000000000000000000000000000000..a9490bd371d47355ad710fd29918186d
 +        final PacketListener packetListener = conn.getPacketListener();
 +
 +        if (packetListener instanceof ServerGamePacketListenerImpl gamePacketListener) {
-+            return !gamePacketListener.waitingForSwitchToConfig;
++            return !gamePacketListener.isOwnedByGlobalTick();
 +        }
 +
-+        if (conn.getPacketListener() instanceof ServerConfigurationPacketListenerImpl configurationPacketListener) {
++        if (packetListener instanceof ServerConfigurationPacketListenerImpl configurationPacketListener) {
 +            return configurationPacketListener.switchToMain != null;
 +        }
 +
@@ -6559,9 +6505,12 @@ index 0000000000000000000000000000000000000000..a9490bd371d47355ad710fd29918186d
 +    }
 +
 +    private void tickConnections() {
-+        final List<Connection> connections = new ArrayList<>(this.connections);
-+        Collections.shuffle(connections); // shuffle to prevent people from "gaming" the server by re-logging
-+        for (final Connection conn : connections) {
++        if (this.connections.isEmpty()) {
++            // nothing to tick
++            return;
++        }
++
++        for (final Connection conn : Util.shuffleOL(this.threadUnsafeRandomSource, new ObjectArrayList<>(this.connections))) {
 +            if (!conn.becomeActive()) {
 +                continue;
 +            }
@@ -6571,6 +6520,20 @@ index 0000000000000000000000000000000000000000..a9490bd371d47355ad710fd29918186d
 +                // we actually require that the owning regions remove the connection for us, as it is possible
 +                // that ownership is transferred back to us
 +
++                continue;
++            }
++
++            if (
++                !conn.isConnected()
++                && conn.getPacketListener() instanceof ServerGamePacketListenerImpl gamePacketListener
++                && gamePacketListener.detachedForEndCredits
++            ) {
++
++                // exit the credits, since we need the player to finish
++                // first so the region can handle the disconnection, since
++                // we CAN NEVER handle that here for credits players
++
++                gamePacketListener.player.exitEndCredits();
 +                continue;
 +            }
 +
@@ -7587,10 +7550,10 @@ index 0000000000000000000000000000000000000000..59255d5c05a1d8918051dab3dc4ba301
 +}
 diff --git a/io/papermc/paper/threadedregions/RegionizedWorldData.java b/io/papermc/paper/threadedregions/RegionizedWorldData.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..f8b2bac6c6f39aaec4bcf7f8ea8c6c3b56c44f80
+index 0000000000000000000000000000000000000000..3c76d68eec8e8ab966f509b4a3c5b08506b15c31
 --- /dev/null
 +++ b/io/papermc/paper/threadedregions/RegionizedWorldData.java
-@@ -0,0 +1,926 @@
+@@ -0,0 +1,900 @@
 +package io.papermc.paper.threadedregions;
 +
 +import alternate.current.wire.WireHandler;
@@ -7601,6 +7564,7 @@ index 0000000000000000000000000000000000000000..f8b2bac6c6f39aaec4bcf7f8ea8c6c3b
 +import ca.spottedleaf.moonrise.common.util.TickThread;
 +import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.ChunkHolderManager;
 +import com.mojang.logging.LogUtils;
++import io.canvasmc.canvas.util.Util;
 +import io.papermc.paper.redstone.RedstoneWireTurbo;
 +import it.unimi.dsi.fastutil.longs.Long2ReferenceMap;
 +import it.unimi.dsi.fastutil.longs.Long2ReferenceOpenHashMap;
@@ -7636,6 +7600,7 @@ index 0000000000000000000000000000000000000000..f8b2bac6c6f39aaec4bcf7f8ea8c6c3b
 +import net.minecraft.server.level.ChunkHolder;
 +import net.minecraft.server.level.ServerLevel;
 +import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.server.level.TicketType;
 +import net.minecraft.server.network.ServerGamePacketListenerImpl;
 +import net.minecraft.util.VisibleForDebug;
 +import net.minecraft.util.debug.DebugSubscriptions;
@@ -7695,7 +7660,6 @@ index 0000000000000000000000000000000000000000..f8b2bac6c6f39aaec4bcf7f8ea8c6c3b
 +                player.getBukkitEntity().updateRegion(into);
 +                into.nearbyPlayers.addPlayer(player);
 +            }
-+            into.endCreditsPlayers.addAll(from.endCreditsPlayers); // Canvas - region threading
 +            for (final Entity entity : from.allEntities) {
 +                into.allEntities.add(entity);
 +                entity.updateTicks(fromTickOffset, fromRedstoneTimeOffset);
@@ -7799,15 +7763,6 @@ index 0000000000000000000000000000000000000000..f8b2bac6c6f39aaec4bcf7f8ea8c6c3b
 +                player.getBukkitEntity().updateRegion(into);
 +                into.nearbyPlayers.addPlayer(player);
 +            }
-+            // Canvas start - region threading
-+            for (final ServerPlayer player : from.endCreditsPlayers) {
-+                final ChunkPos pos = player.chunkPosition();
-+                final RegionizedWorldData into = regionToData.get(CoordinateUtils.getChunkKey(pos.x() >> chunkToRegionShift, pos.z() >> chunkToRegionShift));
-+
-+                // we placed tickets at the fountain, the world data must exist
-+                into.endCreditsPlayers.add(player);
-+            }
-+            // Canvas end - region threading
 +            for (final Entity entity : from.allEntities) {
 +                final ChunkPos pos = entity.chunkPosition();
 +                // note: It is impossible for an entity in the world to _not_ be in an entity chunk, which means
@@ -7968,22 +7923,6 @@ index 0000000000000000000000000000000000000000..f8b2bac6c6f39aaec4bcf7f8ea8c6c3b
 +    // entities
 +    // this is copy on write to allow packet processing to iterate safely
 +    private final CopyOnWriteArrayList<ServerPlayer> localPlayers = new CopyOnWriteArrayList<>();
-+    // Canvas start - region threading
-+    // we keep this as a COWAL for the iterator safety
-+    public final CopyOnWriteArrayList<ServerPlayer> endCreditsPlayers = new CopyOnWriteArrayList<>();
-+
-+    public void addToEndCredits(final ServerPlayer entityPlayer) {
-+        // resume flushing and add to credits list
-+        entityPlayer.connection.resumeFlushing();
-+        endCreditsPlayers.add(entityPlayer);
-+    }
-+
-+    public void removeFromEndCredits(final ServerPlayer entityPlayer) {
-+        // resume flushing and remove from credits list
-+        entityPlayer.connection.resumeFlushing();
-+        endCreditsPlayers.remove(entityPlayer);
-+    }
-+    // Canvas end - region threading
 +    private final NearbyPlayers nearbyPlayers;
 +    public final io.papermc.paper.threadedregions.EntityScheduler.EntitySchedulerTickList entitySchedulerTickList = new io.papermc.paper.threadedregions.EntityScheduler.EntitySchedulerTickList();
 +    private final ReferenceList<Entity> allEntities = new ReferenceList<>(EMPTY_ENTITY_ARRAY);
@@ -8157,7 +8096,7 @@ index 0000000000000000000000000000000000000000..f8b2bac6c6f39aaec4bcf7f8ea8c6c3b
 +        try {
 +            // now that the connection is removed, we can allow this region to die
 +            player.level().moonrise$getChunkTaskScheduler().chunkHolderManager.removeTicketAtLevel(
-+                ServerGamePacketListenerImpl.DISCONNECT_TICKET, player.connection.disconnectPos,
++                TicketType.DISCONNECT_TICKET, player.connection.disconnectPos,
 +                ChunkHolderManager.MAX_TICKET_LEVEL,
 +                player.connection.disconnectTicketId
 +            );
@@ -8221,9 +8160,7 @@ index 0000000000000000000000000000000000000000..f8b2bac6c6f39aaec4bcf7f8ea8c6c3b
 +
 +    // connections
 +    public void tickConnections() {
-+        final List<Connection> connections = new ArrayList<>(Arrays.asList(Arrays.copyOf(this.connections.getRawDataUnchecked(), this.connections.size())));
-+        Collections.shuffle(connections);
-+        for (final Connection conn : connections) {
++        for (final Connection conn : Util.shuffleOL(this.simpleUnsafeLocalRandom, new ObjectArrayList<>(Arrays.copyOf(this.connections.getRawDataUnchecked(), this.connections.size())))) {
 +            if (!conn.isConnected()) {
 +                conn.handleDisconnection();
 +                // global tick thread will not remove connections not owned by it, so we need to
@@ -13615,30 +13552,36 @@ index 8beae7068ec41547b97d4a9ebaed3dad51da0df9..a1d12d55b6e5a6e6c3a75021dd4b227f
              if (this.listener.shouldHandleMessage(this.packet)) {
                  try {
 diff --git a/net/minecraft/network/protocol/PacketUtils.java b/net/minecraft/network/protocol/PacketUtils.java
-index cd7cf1af6be62c6f15bd404722b0ea9b3b203f5d..eacdde4869faabb5fe5423f8dc83b8e1c1c9301c 100644
+index cd7cf1af6be62c6f15bd404722b0ea9b3b203f5d..c441a8609148bfcdd3603d368860b06a2c7bf61e 100644
 --- a/net/minecraft/network/protocol/PacketUtils.java
 +++ b/net/minecraft/network/protocol/PacketUtils.java
-@@ -19,8 +19,16 @@ public class PacketUtils {
+@@ -19,8 +19,22 @@ public class PacketUtils {
      public static <T extends PacketListener & PacketProcessor.Handler> void ensureRunningOnSameThread(
          final Packet<? super T> packet, final T listener, final PacketProcessor packetProcessor
      ) throws RunningOnDifferentThreadException {
 -        if (!packetProcessor.isSameThread()) {
 -            packetProcessor.scheduleIfPossible(listener, packet);
-+        // Folia start - region threading
++        // Folia & Canvas start - region threading
 +        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThread()) {
-+            if (listener instanceof net.minecraft.server.network.ServerGamePacketListenerImpl gamePacketListener) {
-+                gamePacketListener.player.getBukkitEntity().schedulePacket(listener, packet);
-+            } else if (listener instanceof net.minecraft.server.network.ServerConfigurationPacketListenerImpl || listener instanceof net.minecraft.server.network.ServerLoginPacketListenerImpl) {
-+                io.papermc.paper.threadedregions.RegionizedServer.getInstance().schedulePacket(listener, packet);
-+            } else {
-+                throw new UnsupportedOperationException("Unknown listener: " + listener);
++            if (
++                !(listener instanceof net.minecraft.server.network.ServerGamePacketListenerImpl)
++                && !(listener instanceof net.minecraft.server.network.ServerConfigurationPacketListenerImpl)
++                && !(listener instanceof net.minecraft.server.network.ServerLoginPacketListenerImpl)
++            ) {
++                throw new UnsupportedOperationException("Unknown listener: " + listener.getClass().getName());
 +            }
-+        // Folia end - region threading
++
++            if (listener instanceof net.minecraft.server.network.ServerGamePacketListenerImpl gamePacketListener && !gamePacketListener.shouldScheduleToGlobal(packet)) {
++                gamePacketListener.player.getBukkitEntity().schedulePacket(listener, packet);
++            } else {
++                io.papermc.paper.threadedregions.RegionizedServer.getInstance().schedulePacket(listener, packet);
++            }
++        // Folia & Canvas end - region threading
              throw RunningOnDifferentThreadException.RUNNING_ON_DIFFERENT_THREAD;
          }
      }
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index aaafdd5b9f8da6156953ffc70518169342b119db..46a4174223ce963f56c8629e7a448ea12274add6 100644
+index aaafdd5b9f8da6156953ffc70518169342b119db..d44901b6176c7109a6d8ab745726499e88f7e010 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -219,7 +219,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
@@ -14063,7 +14006,7 @@ index aaafdd5b9f8da6156953ffc70518169342b119db..46a4174223ce963f56c8629e7a448ea1
              if (this.playerList.getPlayerCount() == 0 && !this.tickRateManager.isSprinting() && this.pluginsBlockingSleep.isEmpty()) { // Paper - API to allow/disallow tick sleeping
                  this.emptyTicks++;
              } else {
-@@ -1560,41 +1598,98 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1560,41 +1598,91 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
                      level.getChunkSource().tick(() -> true, false);
                  }
                  // Paper end - avoid issues with certain tasks not processing during sleep
@@ -14100,13 +14043,6 @@ index aaafdd5b9f8da6156953ffc70518169342b119db..46a4174223ce963f56c8629e7a448ea1
 +
 +            // run all player packets
 +            region.drainAllPackets();
-+
-+            // we process end credits players HERE
-+            for (final ServerPlayer player : new java.util.ArrayList<>(regionizedWorldData.endCreditsPlayers)) {
-+                final PacketProcessor packetProcessor = player.getBukkitEntity().packetProcessor;
-+                //noinspection StatementWithEmptyBody
-+                while (ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player) && packetProcessor.executeSinglePacket());
-+            }
 +
 +            // tick the region scheduler
 +            ((io.papermc.paper.threadedregions.scheduler.FoliaRegionScheduler)org.bukkit.Bukkit.getRegionScheduler()).tick();
@@ -14174,7 +14110,7 @@ index aaafdd5b9f8da6156953ffc70518169342b119db..46a4174223ce963f56c8629e7a448ea1
                  }
              }
          } finally {
-@@ -1602,27 +1697,21 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1602,27 +1690,21 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          }
          // Paper end - Incremental chunk and player saving
  
@@ -14208,7 +14144,7 @@ index aaafdd5b9f8da6156953ffc70518169342b119db..46a4174223ce963f56c8629e7a448ea1
          // Paper start - rewrite chunk system
          final Throwable crash = this.chunkSystemCrash;
          if (crash != null) {
-@@ -1635,7 +1724,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1635,7 +1717,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
      }
  
      private void autoSave() {
@@ -14217,7 +14153,7 @@ index aaafdd5b9f8da6156953ffc70518169342b119db..46a4174223ce963f56c8629e7a448ea1
          LOGGER.debug("Autosave started");
          this.saveEverything(true, false, false);
          LOGGER.debug("Autosave finished");
-@@ -1647,30 +1736,22 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1647,30 +1729,22 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          }
      }
  
@@ -14256,7 +14192,7 @@ index aaafdd5b9f8da6156953ffc70518169342b119db..46a4174223ce963f56c8629e7a448ea1
      private ServerStatus buildServerStatus() {
          ServerStatus.Players players = this.buildPlayerStatus();
          return new ServerStatus(
-@@ -1684,7 +1765,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1684,7 +1758,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
      }
  
      private ServerStatus.Players buildPlayerStatus() {
@@ -14265,7 +14201,7 @@ index aaafdd5b9f8da6156953ffc70518169342b119db..46a4174223ce963f56c8629e7a448ea1
          int maxPlayers = this.getMaxPlayers();
          if (this.hidesOnlinePlayers()) {
              return new ServerStatus.Players(maxPlayers, players.size(), List.of());
-@@ -1703,13 +1784,20 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1703,13 +1777,20 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          return new ServerStatus.Players(maxPlayers, players.size(), sample);
      }
  
@@ -14291,7 +14227,7 @@ index aaafdd5b9f8da6156953ffc70518169342b119db..46a4174223ce963f56c8629e7a448ea1
          for (io.papermc.paper.threadedregions.EntityScheduler scheduler : this.entitySchedulerTickList.getAllSchedulers()) {
              if (scheduler.isRetired()) {
                  continue;
-@@ -1718,11 +1806,12 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1718,11 +1799,12 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
              scheduler.executeTick();
          }
          // Paper end - optimise Folia entity scheduler
@@ -14308,7 +14244,7 @@ index aaafdd5b9f8da6156953ffc70518169342b119db..46a4174223ce963f56c8629e7a448ea1
              // Paper start - per-world time
              if (io.papermc.paper.configuration.GlobalConfiguration.get().time.affectsAllWorlds) {
                  this.clockManager.tick();
-@@ -1734,50 +1823,75 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1734,50 +1816,75 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
              // Paper end - per-world time
          }
  
@@ -14405,7 +14341,7 @@ index aaafdd5b9f8da6156953ffc70518169342b119db..46a4174223ce963f56c8629e7a448ea1
              player.connection.resumeFlushing();
          }
  
-@@ -1798,15 +1912,20 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1798,15 +1905,20 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
      }
  
      public void forceGameTimeSynchronization() {
@@ -14431,7 +14367,7 @@ index aaafdd5b9f8da6156953ffc70518169342b119db..46a4174223ce963f56c8629e7a448ea1
      }
  
      protected void setId(final String serverId) {
-@@ -2101,11 +2220,13 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -2101,11 +2213,13 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          int count = 0;
  
          for (ServerPlayer player : this.getPlayerList().getPlayers()) {
@@ -14447,7 +14383,7 @@ index aaafdd5b9f8da6156953ffc70518169342b119db..46a4174223ce963f56c8629e7a448ea1
              count++;
              // Paper end - Expand PlayerGameModeChangeEvent
          }
-@@ -2130,7 +2251,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -2130,7 +2244,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
      }
  
      public int getTickCount() {
@@ -14456,7 +14392,7 @@ index aaafdd5b9f8da6156953ffc70518169342b119db..46a4174223ce963f56c8629e7a448ea1
      }
  
      public boolean isUnderSpawnProtection(final ServerLevel level, final BlockPos pos, final Player player) {
-@@ -2170,6 +2291,15 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -2170,6 +2284,15 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
      }
  
      public void invalidateStatus() {
@@ -14472,7 +14408,7 @@ index aaafdd5b9f8da6156953ffc70518169342b119db..46a4174223ce963f56c8629e7a448ea1
          this.lastServerStatus = 0L;
      }
  
-@@ -2184,6 +2314,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -2184,6 +2307,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
  
      @Override
      public void executeIfPossible(final Runnable command) {
@@ -14480,7 +14416,7 @@ index aaafdd5b9f8da6156953ffc70518169342b119db..46a4174223ce963f56c8629e7a448ea1
          if (this.isStopped()) {
              throw new io.papermc.paper.util.ServerStopRejectedExecutionException("Server already shutting down"); // Paper - do not prematurely disconnect players on stop
          }
-@@ -2512,6 +2643,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -2512,6 +2636,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
  
      // Paper start - per-level WeatherData
      public void setWeatherParameters(final ServerLevel level, final int clearTime, final int rainTime, final boolean raining, final boolean thundering) {
@@ -14488,7 +14424,7 @@ index aaafdd5b9f8da6156953ffc70518169342b119db..46a4174223ce963f56c8629e7a448ea1
          WeatherData weatherData = level.getWeatherData();
          // Paper end - per-level WeatherData
          weatherData.setClearWeatherTime(clearTime);
-@@ -2551,7 +2683,12 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -2551,7 +2676,12 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
      }
  
      public long getAverageTickTimeNanos() {
@@ -14502,7 +14438,7 @@ index aaafdd5b9f8da6156953ffc70518169342b119db..46a4174223ce963f56c8629e7a448ea1
      }
  
      public long[] getTickTimesNanos() {
-@@ -2965,7 +3102,16 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -2965,7 +3095,16 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
      }
  
      public ServerDebugSubscribers debugSubscribers() {
@@ -14520,7 +14456,7 @@ index aaafdd5b9f8da6156953ffc70518169342b119db..46a4174223ce963f56c8629e7a448ea1
      }
  
      public enum MultiplayerScope {
-@@ -3076,24 +3222,15 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -3076,24 +3215,15 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
  
      // Paper start - API to check if the server is sleeping
      public boolean isTickPaused() {
@@ -22779,7 +22715,7 @@ index 4204d3ddce5b2415454ceecffa04ab6b77451c46..1a7b14dff357af17b0f6164109a117d7
      // Paper end - lag compensation
  }
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff0d55c87d 100644
+index aa84f9e2b39e7dc151cdfc869569030f606a8f21..ae9781e98b1117bcfe731070d1a231a7b3ad8342 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -214,7 +214,7 @@ import org.slf4j.Logger;
@@ -22791,25 +22727,55 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
      private static final int NEUTRAL_MOB_DEATH_NOTIFICATION_RADII_XZ = 32;
      private static final int NEUTRAL_MOB_DEATH_NOTIFICATION_RADII_Y = 10;
      private static final int FLY_STAT_RECORDING_SPEED = 25;
-@@ -281,7 +281,49 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -281,7 +281,79 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      private @Nullable BlockPos raidOmenPosition;
      private Vec3 lastKnownClientMovement = Vec3.ZERO;
      private Input lastClientInput = Input.EMPTY;
 -    private final Set<ThrownEnderpearl> enderPearls = new HashSet<>();
 +    // Canvas start - region threading
++
++    /**
++     * Teleport flag indicating that the player is to be respawned, expected to only be used
++     * internally for {@link #respawn(java.util.function.Consumer, org.bukkit.event.player.PlayerRespawnEvent.RespawnReason)}
++     */
++    public static final long TELEPORT_FLAGS_PLAYER_RESPAWN = Long.MIN_VALUE >>> 0;
++
++    private static final int RESPAWN_LOAD_RADIUS = 16; // in blocks
++    private static final int SPAWN_RADIUS_SELECTION_SEARCH = 5; // in blocks
++
 +    public final it.unimi.dsi.fastutil.objects.Object2ObjectMap<net.minecraft.world.waypoints.WaypointTransmitter, net.minecraft.world.waypoints.WaypointTransmitter.Connection>
 +        canvas$activeWaypoints = new it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap<>();
++
++    private final Set<ThrownEnderpearl> enderPearls = com.google.common.collect.Sets.newConcurrentHashSet();
++
 +    public volatile double waypointReceiveRangeCached = Attributes.WAYPOINT_RECEIVE_RANGE.value().getDefaultValue();
++
++    @Nullable
++    private volatile Runnable delayedRespawnCompletion;
++
++    private static class RespawnArgs {
++        boolean missingRespawnBlock = false;
++        boolean isBedSpawn = false;
++        boolean usedRespawnAnchor = false;
++        @Nullable
++        RespawnPosAngle respawnPosAngle = null;
++    }
++
++    public void tryCompleteDelayedRespawn() {
++        final Runnable delayedCompletion = this.delayedRespawnCompletion;
++
++        // clear the field and then run
++        this.delayedRespawnCompletion = null;
++        if (delayedCompletion != null) {
++            delayedCompletion.run();
++        }
++    }
 +
 +    public void updateWaypointCache() {
 +        super.updateWaypointCache();
 +
 +        waypointReceiveRangeCached = getAttributes().getValue(Attributes.WAYPOINT_RECEIVE_RANGE);
 +    }
-+
-+    public volatile boolean canvas$isDisplayingEndCredits = false;
-+    @Nullable
-+    private Runnable canvas$exitEndCreditsCallback = null;
 +
 +    public void sendRespawnClientbound(final boolean refresh) {
 +        connection.send(new net.minecraft.network.protocol.game.ClientboundRespawnPacket(createCommonSpawnInfo(level()), net.minecraft.network.protocol.game.ClientboundRespawnPacket.KEEP_ALL_DATA));
@@ -22837,58 +22803,74 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
 +        }
 +        getBukkitEntity().sendHealthUpdate();
 +    }
-+    private final Set<ThrownEnderpearl> enderPearls = com.google.common.collect.Sets.newConcurrentHashSet();
++
 +    // Canvas end - region threading
      private boolean postEffectsDirty = true;
      private long timeEntitySatOnShoulder;
      private CompoundTag shoulderEntityLeft = new CompoundTag();
-@@ -511,6 +553,150 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -511,6 +583,191 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          // CraftBukkit end
      }
  
-+    // Folia start - region threading
-+    private static final int SPAWN_RADIUS_SELECTION_SEARCH = 5;
-+
++    // Folia & Canvas start - region threading
 +    private static BlockPos getRandomSpawn(final ServerLevel world, final net.minecraft.util.RandomSource random) {
-+        BlockPos spawn = world.getLevelData().getRespawnData().pos();
-+        double radius = Math.max(0.0, world.getGameRules().get(GameRules.RESPAWN_RADIUS).doubleValue());
++        final BlockPos spawn = world.getLevelData().getRespawnData().pos();
++        final net.minecraft.world.level.border.WorldBorder worldBorder = world.getWorldBorder();
++        final double radius = Math.max(0.0, world.getGameRules().get(GameRules.RESPAWN_RADIUS).doubleValue());
 +
-+        double spawnX = (double)spawn.getX() + 0.5;
-+        double spawnZ = (double)spawn.getZ() + 0.5;
++        final double spawnX = (double) spawn.getX() + 0.5;
++        final double spawnZ = (double) spawn.getZ() + 0.5;
 +
-+        net.minecraft.world.level.border.WorldBorder worldBorder = world.getWorldBorder();
++        final double selectMinX = Math.max(worldBorder.getMinX() + 1.0, spawnX - radius);
++        final double selectMinZ = Math.max(worldBorder.getMinZ() + 1.0, spawnZ - radius);
++        final double selectMaxX = Math.min(worldBorder.getMaxX() - 1.0, spawnX + radius);
++        final double selectMaxZ = Math.min(worldBorder.getMaxZ() - 1.0, spawnZ + radius);
 +
-+        double selectMinX = Math.max(worldBorder.getMinX() + 1.0, spawnX - radius);
-+        double selectMinZ = Math.max(worldBorder.getMinZ() + 1.0, spawnZ - radius);
-+        double selectMaxX = Math.min(worldBorder.getMaxX() - 1.0, spawnX + radius);
-+        double selectMaxZ = Math.min(worldBorder.getMaxZ() - 1.0, spawnZ + radius);
++        final double amountX = selectMaxX - selectMinX;
++        final double amountZ = selectMaxZ - selectMinZ;
 +
-+        double amountX = selectMaxX - selectMinX;
-+        double amountZ = selectMaxZ - selectMinZ;
-+
-+        int selectX = amountX < 0.0 ? Mth.floor(worldBorder.getCenterX()) : Mth.floor(amountX * random.nextDouble() + selectMinX); // Luminol - correct respawn place
-+        int selectZ = amountZ < 0.0 ? Mth.floor(worldBorder.getCenterZ()) : Mth.floor(amountZ * random.nextDouble() + selectMinZ); // Luminol - correct respawn place
++        // Luminol start - correct respawn place
++        final int selectX = amountX < 0.0
++            ? Mth.floor(worldBorder.getCenterX())
++            : Mth.floor(amountX * random.nextDouble() + selectMinX);
++        final int selectZ = amountZ < 0.0
++            ? Mth.floor(worldBorder.getCenterZ())
++            : Mth.floor(amountZ * random.nextDouble() + selectMinZ);
++        // Luminol end - correct respawn place
 +
 +        return new BlockPos(selectX, 0, selectZ);
 +    }
 +
-+    private static void completeSpawn(final ServerLevel world, final BlockPos selected,
-+                                      final ca.spottedleaf.concurrentutil.completable.CallbackCompletable<org.bukkit.Location> toComplete) {
-+        toComplete.complete(io.papermc.paper.util.MCUtil.toLocation(world, Vec3.atBottomCenterOf(selected), world.getLevelData().getRespawnData().yaw(), world.getLevelData().getRespawnData().pitch()));
++    private static void completeSpawn(
++        final ServerLevel world,
++        final BlockPos selected,
++        final ca.spottedleaf.concurrentutil.completable.CallbackCompletable<org.bukkit.Location> toComplete
++    ) {
++        toComplete.complete(org.bukkit.craftbukkit.util.CraftLocation.toBukkit(
++            Vec3.atBottomCenterOf(selected),
++            world,
++            world.getLevelData().getRespawnData().yaw(),
++            world.getLevelData().getRespawnData().pitch()
++        ));
 +    }
 +
++    @Nullable
 +    private static BlockPos findSpawnAround(final ServerLevel world, final BlockPos selected) {
 +        // Luminol start - Correct player respawn place
 +        BlockPos inChunk;
 +        inChunk = PlayerSpawnFinder.getLevelRespawnPos(world, selected.getX(), selected.getZ());
 +        if (inChunk != null) {
-+            AABB checkVolume = PlayerSpawnFinder.PLAYER_DIMENSIONS.makeBoundingBox((double)inChunk.getX() + 0.5, (double)inChunk.getY(), (double)inChunk.getZ() + 0.5);
-+
++            final AABB checkVolume = PlayerSpawnFinder.PLAYER_DIMENSIONS.makeBoundingBox(
++                (double)inChunk.getX() + 0.5,
++                (double) inChunk.getY(),
++                (double)inChunk.getZ() + 0.5
++            );
 +            if (world.noCollision(null, checkVolume, true)) {
 +                return inChunk;
 +            }
 +        }
 +        // Luminol end - Correct player respawn place
++
 +        // try hard to find, so that we don't attempt another chunk load
 +        for (int dz = -SPAWN_RADIUS_SELECTION_SEARCH; dz <= SPAWN_RADIUS_SELECTION_SEARCH; ++dz) {
 +            for (int dx = -SPAWN_RADIUS_SELECTION_SEARCH; dx <= SPAWN_RADIUS_SELECTION_SEARCH; ++dx) {
@@ -22897,8 +22879,11 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
 +                    continue;
 +                }
 +
-+                AABB checkVolume = PlayerSpawnFinder.PLAYER_DIMENSIONS.makeBoundingBox((double)inChunk.getX() + 0.5, (double)inChunk.getY(), (double)inChunk.getZ() + 0.5);
-+
++                final AABB checkVolume = PlayerSpawnFinder.PLAYER_DIMENSIONS.makeBoundingBox(
++                    (double)inChunk.getX() + 0.5,
++                    (double) inChunk.getY(),
++                    (double)inChunk.getZ() + 0.5
++                );
 +                if (!world.noCollision(null, checkVolume, true)) {
 +                    continue;
 +                }
@@ -22911,22 +22896,27 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
 +    }
 +
 +    // rets false when another attempt is required
-+    private static boolean trySpawnOrSchedule(final ServerLevel world, final net.minecraft.util.RandomSource random, final int[] attemptCount, final int maxAttempts,
-+                                              final ca.spottedleaf.concurrentutil.completable.CallbackCompletable<org.bukkit.Location> toComplete) {
-+        ++attemptCount[0];
++    private static boolean trySpawnOrSchedule(
++        final ServerLevel world,
++        final net.minecraft.util.RandomSource random,
++        final org.apache.commons.lang3.mutable.MutableInt attemptCount,
++        final int maxAttempts,
++        final ca.spottedleaf.concurrentutil.completable.CallbackCompletable<org.bukkit.Location> toComplete
++    ) {
++        attemptCount.increment();
 +
-+        BlockPos rough = getRandomSpawn(world, random);
++        final BlockPos rough = getRandomSpawn(world, random);
 +
 +        // add 2 to ensure that the chunks are loaded for collision checks
-+        int minX = (rough.getX() - (SPAWN_RADIUS_SELECTION_SEARCH + 2)) >> 4;
-+        int minZ = (rough.getZ() - (SPAWN_RADIUS_SELECTION_SEARCH + 2)) >> 4;
-+        int maxX = (rough.getX() + (SPAWN_RADIUS_SELECTION_SEARCH + 2)) >> 4;
-+        int maxZ = (rough.getZ() + (SPAWN_RADIUS_SELECTION_SEARCH + 2)) >> 4;
++        final int minX = (rough.getX() - (SPAWN_RADIUS_SELECTION_SEARCH + 2)) >> 4;
++        final int minZ = (rough.getZ() - (SPAWN_RADIUS_SELECTION_SEARCH + 2)) >> 4;
++        final int maxX = (rough.getX() + (SPAWN_RADIUS_SELECTION_SEARCH + 2)) >> 4;
++        final int maxZ = (rough.getZ() + (SPAWN_RADIUS_SELECTION_SEARCH + 2)) >> 4;
 +
 +        // we could short circuit this check, but it would possibly recurse. Then, it could end up causing a stack overflow
 +        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(world, minX, minZ, maxX, maxZ) || !world.moonrise$areChunksLoaded(minX, minZ, maxX, maxZ)) {
 +            world.moonrise$loadChunksAsync(minX, maxX, minZ, maxZ, ca.spottedleaf.concurrentutil.util.Priority.HIGHER, (_) -> {
-+                BlockPos selected = findSpawnAround(world, rough);
++                final BlockPos selected = findSpawnAround(world, rough);
 +                if (selected == null) {
 +                    // run more spawn attempts
 +                    selectSpawn(world, random, attemptCount, maxAttempts, toComplete);
@@ -22938,7 +22928,7 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
 +            return true;
 +        }
 +
-+        BlockPos selected = findSpawnAround(world, rough);
++        final BlockPos selected = findSpawnAround(world, rough);
 +        if (selected == null) {
 +            return false;
 +        }
@@ -22947,11 +22937,16 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
 +        return true;
 +    }
 +
-+    private static void selectSpawn(final ServerLevel world, final net.minecraft.util.RandomSource random, final int[] attemptCount, final int maxAttempts,
-+                                    final ca.spottedleaf.concurrentutil.completable.CallbackCompletable<org.bukkit.Location> toComplete) {
++    private static void selectSpawn(
++        final ServerLevel world,
++        final net.minecraft.util.RandomSource random,
++        final org.apache.commons.lang3.mutable.MutableInt attemptCount,
++        final int maxAttempts,
++        final ca.spottedleaf.concurrentutil.completable.CallbackCompletable<org.bukkit.Location> toComplete
++    ) {
 +        do {
-+            if (attemptCount[0] >= maxAttempts) {
-+                BlockPos sharedSpawn = world.getLevelData().getRespawnData().pos();
++            if (attemptCount.intValue() >= maxAttempts) {
++                final BlockPos sharedSpawn = world.getLevelData().getRespawnData().pos();
 +
 +                LOGGER.warn("Found no spawn in radius, ignoring radius");
 +
@@ -22961,7 +22956,11 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
 +        } while (!trySpawnOrSchedule(world, random, attemptCount, maxAttempts, toComplete));
 +    }
 +
-+    private static void selectSpawnWithoutRadius(final ServerLevel world, final BlockPos spawn, final ca.spottedleaf.concurrentutil.completable.CallbackCompletable<org.bukkit.Location> toComplete) {
++    private static void selectSpawnWithoutRadius(
++        final ServerLevel world,
++        final BlockPos spawn,
++        final ca.spottedleaf.concurrentutil.completable.CallbackCompletable<org.bukkit.Location> toComplete
++    ) {
 +        world.loadChunksForMoveAsync(PlayerSpawnFinder.PLAYER_DIMENSIONS.makeBoundingBox(spawn.getX() + 0.5, spawn.getY(), spawn.getZ() + 0.5), ca.spottedleaf.concurrentutil.util.Priority.HIGHER, (_) -> {
 +            BlockPos ret = spawn;
 +            while (!world.noCollision(null, PlayerSpawnFinder.PLAYER_DIMENSIONS.makeBoundingBox(ret.getX() + 0.5, ret.getY(), ret.getZ() + 0.5), true) && ret.getY() < (double)world.getMaxY()) {
@@ -22970,30 +22969,38 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
 +            while (world.noCollision(null, PlayerSpawnFinder.PLAYER_DIMENSIONS.makeBoundingBox(ret.getX() + 0.5, ret.getY() - 1, ret.getZ() + 0.5), true) && ret.getY() > (double)(world.getMinY() + 1)) {
 +                ret = ret.below();
 +            }
-+            toComplete.complete(io.papermc.paper.util.MCUtil.toLocation(world, Vec3.atBottomCenterOf(ret), world.getLevelData().getRespawnData().yaw(), world.getLevelData().getRespawnData().pitch()));
++
++            toComplete.complete(org.bukkit.craftbukkit.util.CraftLocation.toBukkit(
++                Vec3.atBottomCenterOf(ret),
++                world,
++                world.getLevelData().getRespawnData().yaw(),
++                world.getLevelData().getRespawnData().pitch()
++            ));
 +        });
 +    }
 +
-+    public static void fudgeSpawnLocation(final ServerLevel world, final ca.spottedleaf.concurrentutil.completable.CallbackCompletable<org.bukkit.Location> toComplete) {
++    public static void fudgeSpawnLocation(
++        final ServerLevel world,
++        final ca.spottedleaf.concurrentutil.completable.CallbackCompletable<org.bukkit.Location> toComplete
++    ) {
 +        if (world.dimensionType().hasSkyLight() && world.serverLevelData.getGameType() != GameType.ADVENTURE) { // CraftBukkit
-+            selectSpawn(world, world.getRandom(), new int[1], 500, toComplete);
++            selectSpawn(world, world.getRandom(), new org.apache.commons.lang3.mutable.MutableInt(), 500, toComplete);
 +        } else {
 +            selectSpawnWithoutRadius(world, world.getLevelData().getRespawnData().pos(), toComplete);
 +        }
-+
 +    }
 +
-+    public void queuePacketTask(final Runnable run) {
++    public void scheduleTo(final Runnable run) {
 +        this.getBukkitEntity().taskScheduler.schedule((_) -> {
 +            run.run();
 +        }, null, 1L);
 +    }
 +
-+    // Folia end - region threading
++    // Folia & Canvas end - region threading
      @Override
      public void updateFallDistanceAndCheckFallDamageForClientControlledEntity(final Vec3 movement, final boolean onGround) {
          if (movement.y < 0.0) {
-@@ -552,6 +738,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -552,6 +809,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
  
      @Override
      public BlockPos adjustSpawnLocation(final ServerLevel level, final BlockPos spawnSuggestion) {
@@ -23005,7 +23012,7 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
          CompletableFuture<Vec3> future = PlayerSpawnFinder.findSpawn(level, spawnSuggestion);
          level.getChunkSource().mainThreadProcessor.managedBlock(future::isDone); // Paper - rewrite chunk system
          return BlockPos.containing(future.join());
-@@ -568,7 +759,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -568,7 +830,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
              .ifPresent(p -> this.recipeBook.loadUntrusted(p, id -> this.server.getRecipeManager().byKey(id).isPresent()));
          this.getBukkitEntity().readExtraData(input); // CraftBukkit
          if (this.isSleeping()) {
@@ -23014,7 +23021,7 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
          }
  
          this.respawnConfig = input.read("respawn", ServerPlayer.RespawnConfig.CODEC).orElse(null);
-@@ -646,8 +837,16 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -646,8 +908,16 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          Optional<ValueInput> rootTag = playerInput.child("RootVehicle");
          if (!rootTag.isEmpty()) {
              ServerLevel serverLevel = this.level();
@@ -23032,7 +23039,7 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
              );
              if (vehicle != null) {
                  UUID attachTo = rootTag.get().read("Attach", UUIDUtil.CODEC).orElse(null);
-@@ -675,6 +874,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -675,6 +945,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      }
  
      private void saveEnderPearls(final ValueOutput playerOutput) {
@@ -23040,22 +23047,22 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
          if (!this.enderPearls.isEmpty()) {
              ValueOutput.ValueOutputList pearlsOutput = playerOutput.childrenList("ender_pearls");
  
-@@ -690,9 +890,30 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -690,9 +961,30 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
              }
          }
      }
 +    // Canvas start - region threading
 +
-+    public void savePearls(boolean removePearl) {
++    public void savePearls(final boolean removePearl) {
 +        // shutdown should manually go through pearls
 +        if (ca.spottedleaf.moonrise.common.util.TickThread.isShutdownThread()) {
 +            throw new IllegalStateException("Cannot save pearls through shutdown thread here");
 +        }
 +
-+        for (ThrownEnderpearl thrownEnderpearl : enderPearls) {
++        for (final ThrownEnderpearl thrownEnderpearl : this.enderPearls) {
 +            if (thrownEnderpearl.level().paperConfig().misc.legacyEnderPearlBehavior) continue;
 +
-+            java.util.function.Consumer<ThrownEnderpearl> task = (pearl) -> {
++            final java.util.function.Consumer<ThrownEnderpearl> task = (pearl) -> {
 +                MinecraftServer.getServer().pearls.addPearl(this.uuid, pearl);
 +                if (removePearl) pearl.setRemoved(Entity.RemovalReason.UNLOADED_WITH_PLAYER, org.bukkit.event.entity.EntityRemoveEvent.Cause.PLAYER_QUIT);
 +            };
@@ -23071,7 +23078,7 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
      }
  
      private void loadAndSpawnEnderPearl(final ValueInput pearlInput) {
-@@ -701,10 +922,16 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -701,10 +993,16 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
              ServerLevel pearlLevel = this.level().getServer().getLevel(pearlLevelKey.get());
              if (pearlLevel != null) {
                  Entity pearl = EntityType.loadEntityRecursive(
@@ -23091,7 +23098,7 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
                  } else {
                      LOGGER.warn("Failed to spawn player ender pearl in level ({}), skipping", pearlLevelKey.get());
                  }
-@@ -746,6 +973,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -746,6 +1044,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      }
  
      public void initMenu(final AbstractContainerMenu container) {
@@ -23099,7 +23106,7 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
          container.addSlotListener(this.containerListener);
          container.setSynchronizer(this.containerSynchronizer);
      }
-@@ -811,12 +1039,24 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -811,12 +1110,24 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
  
          Entity camera = this.getCamera();
          if (camera != this) {
@@ -23125,7 +23132,7 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
              } else {
                  this.setCamera(this);
              }
-@@ -959,9 +1199,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -959,9 +1270,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
                  this.oldLevel = this.experienceLevel;
              }
  
@@ -23136,7 +23143,7 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
              // CraftBukkit end
          } catch (Throwable t) {
              CrashReport report = CrashReport.forThrowable(t, "Ticking player");
-@@ -1485,7 +1723,10 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1485,7 +1794,10 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      protected void onAttributeUpdated(final Holder<Attribute> attribute) {
          if (attribute.is(Attributes.WAYPOINT_RECEIVE_RANGE)) {
              ServerWaypointManager waypointManager = this.level().getWaypointManager();
@@ -23148,7 +23155,7 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
                  waypointManager.addPlayer(this);
              } else {
                  waypointManager.removePlayer(this);
-@@ -1502,6 +1743,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1502,6 +1814,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
  
      // Paper start - Post effects API
      public boolean setPostEffects(final Collection<Identifier> postEffects) {
@@ -23156,7 +23163,7 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
          if (com.google.common.collect.Iterables.elementsEqual(this.postEffects, postEffects)) {
              return false;
          }
-@@ -1514,6 +1756,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1514,6 +1827,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      // Paper end - Post effects API
  
      public boolean addPostEffect(final Identifier postEffect) {
@@ -23164,7 +23171,7 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
          if (this.postEffects.contains(postEffect)) {
              return false;
          }
-@@ -1524,6 +1767,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1524,6 +1838,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      }
  
      public boolean clearPostEffects() {
@@ -23172,7 +23179,7 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
          if (this.postEffects.isEmpty()) {
              return false;
          }
-@@ -1538,6 +1782,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1538,6 +1853,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      }
  
      public boolean removePostEffect(final Identifier postEffect) {
@@ -23180,7 +23187,7 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
          if (this.postEffects.remove(postEffect)) {
              this.postEffectsDirty = true;
              return true;
-@@ -1562,7 +1807,15 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1562,7 +1878,15 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
              Runnable consumeAnchorCharge = null; // Paper - Fix SPIGOT-5989 (don't use charge until after respawn event)
              Optional<Vec3> standUpPosition = RespawnAnchorBlock.findStandUpPosition(EntityTypes.PLAYER, level, pos);
              if (!forced && consumeSpawnBlock && standUpPosition.isPresent()) {
@@ -23197,36 +23204,76 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
              }
              final Runnable finalConsumeAnchorCharge = consumeAnchorCharge; // Paper - Fix SPIGOT-5989
  
-@@ -1594,8 +1847,510 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1585,6 +1909,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+     }
+ 
+     public void showEndCredits() {
++        // Canvas start - region threading
++        if (true) {
++            throw new UnsupportedOperationException("Unsupported in region threading");
++        }
++        // Canvas end - region threading
+         this.unRide();
+         this.level().removePlayerImmediately(this, Entity.RemovalReason.CHANGED_DIMENSION);
+         if (!this.wonGame) {
+@@ -1594,8 +1923,526 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          }
      }
  
-+    // Folia start - region threading
-+    /**
-+     * Teleport flag indicating that the player is to be respawned, expected to only be used
-+     * internally for {@link #respawn(java.util.function.Consumer, org.bukkit.event.player.PlayerRespawnEvent.RespawnReason)}
-+     */
-+    public static final long TELEPORT_FLAGS_PLAYER_RESPAWN    = Long.MIN_VALUE >>> 0;
++    // Folia & Canvas start - region threading
++
++    public void enterEndCredits() {
++        boolean showCredits = !this.seenCredits && !this.level().paperConfig().misc.disableEndCredits;
++
++        // call the view credits event and then check if we should still display the credits
++        final io.canvasmc.canvas.event.PlayerViewEndCreditsEvent viewCreditsEvent = new io.canvasmc.canvas.event.PlayerViewEndCreditsEvent(
++            this.getBukkitEntity(),
++            showCredits
++        );
++        viewCreditsEvent.callEvent();
++        showCredits = viewCreditsEvent.willShowCredits();
++
++        // we have to remove the player first, this also unrides for us
++        this.respawn(
++            (player) -> {
++                CriteriaTriggers.CHANGED_DIMENSION.trigger(player, Level.END, Level.OVERWORLD);
++            },
++            org.bukkit.event.player.PlayerRespawnEvent.RespawnReason.END_PORTAL,
++            true,
++
++            // if they seen already, they shouldnt see the credits
++            // again and should be placed immediately
++
++            !showCredits
++        );
++
++        if (showCredits) {
++            // we have to mark this so that the global tick can take over for us
++            this.connection.detachedForEndCredits = true;
++
++            this.wonGame = true;
++            this.connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.WIN_GAME, 0.0F));
++            this.seenCredits = true;
++
++            LOGGER.info("Opened end credits for player {}", this.getScoreboardName());
++        }
++    }
 +
 +    public void exitEndCredits() {
-+        if (!this.wonGame) {
-+            // not in the end credits anymore
++        if (!this.connection.detachedForEndCredits) {
++            LOGGER.warn("Player {} tried to exit the end credits, but isnt viewing them", this.getScoreboardName());
 +            return;
 +        }
-+        // Canvas start - region threading
-+        if (!this.canvas$isDisplayingEndCredits) this.wonGame = false;
++        else {
++            LOGGER.info("Exiting end credits for player {}", this.getScoreboardName());
++        }
 +
-+        if (this.canvas$exitEndCreditsCallback != null) {
-+            this.wonGame = false;
-+            this.canvas$isDisplayingEndCredits = false;
-+            this.canvas$exitEndCreditsCallback.run();
-+            this.canvas$exitEndCreditsCallback = null;
-+            return;
-+        }
-+        // Canvas end - region threading
-+        this.respawn((player) -> {
-+            CriteriaTriggers.CHANGED_DIMENSION.trigger(player, Level.END, Level.OVERWORLD);
-+        }, org.bukkit.event.player.PlayerRespawnEvent.RespawnReason.END_PORTAL, true);
++        // we need to detach BEFORE we complete respawn
++        this.connection.detachedForEndCredits = false;
++        this.wonGame = false;
++
++        // now we complete
++        tryCompleteDelayedRespawn();
 +    }
 +
 +    public void respawn(
@@ -23240,6 +23287,15 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
 +        final java.util.function.@Nullable Consumer<ServerPlayer> respawnComplete,
 +        final org.bukkit.event.player.PlayerRespawnEvent.RespawnReason reason,
 +        final boolean alive
++    ) {
++        this.respawn(respawnComplete, reason, alive, true);
++    }
++
++    private void respawn(
++        final java.util.function.@Nullable Consumer<ServerPlayer> respawnComplete,
++        final org.bukkit.event.player.PlayerRespawnEvent.RespawnReason reason,
++        final boolean alive,
++        final boolean placeImmediately
 +    ) {
 +        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(this, "Cannot respawn entity async");
 +
@@ -23276,17 +23332,16 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
 +        // must be manually removed from connections, delay until after reset() so that we do not trip any thread checks
 +        this.level().getCurrentWorldData().removeConnection(this);
 +
-+        final ca.spottedleaf.concurrentutil.completable.CallbackCompletable<org.bukkit.Location> spawnPosComplete =
-+            new ca.spottedleaf.concurrentutil.completable.CallbackCompletable<>();
-+        final RespawnArgs respawnArgs = new net.minecraft.server.level.ServerPlayer.RespawnArgs(); // Canvas - region threading
++        final ca.spottedleaf.concurrentutil.completable.CallbackCompletable<org.bukkit.Location>
++            positionCompleteCallback = new ca.spottedleaf.concurrentutil.completable.CallbackCompletable<>();
++        final RespawnArgs respawnArgs = new net.minecraft.server.level.ServerPlayer.RespawnArgs();
 +
 +        // set up post spawn location logic
-+        spawnPosComplete.addWaiter((spawnLoc, _) -> {
-+            // Canvas start - region threading
++        positionCompleteCallback.addWaiter((spawnLocation, _) -> {
 +            // call event, update pos and velocity
 +            final io.canvasmc.canvas.event.PlayerRespawnAsyncEvent respawnEvent = new io.canvasmc.canvas.event.PlayerRespawnAsyncEvent(
 +                ServerPlayer.this.getBukkitEntity(),
-+                spawnLoc,
++                spawnLocation,
 +                respawnArgs.isBedSpawn,
 +                respawnArgs.usedRespawnAnchor,
 +                respawnArgs.missingRespawnBlock,
@@ -23294,176 +23349,136 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
 +            );
 +            respawnEvent.callEvent();
 +
-+            final java.util.concurrent.atomic.AtomicReference<org.bukkit.Location> spawnLocAtomic = new java.util.concurrent.atomic.AtomicReference<>();
-+            final Runnable finalize = () -> {
-+
-+            ServerPlayer.this.setPosRaw(spawnLocAtomic.get().getX(), spawnLocAtomic.get().getY(), spawnLocAtomic.get().getZ());
-+            ServerPlayer.this.setYRot(spawnLocAtomic.get().getYaw());
-+            ServerPlayer.this.setYHeadRot(spawnLocAtomic.get().getYaw());
-+            ServerPlayer.this.setXRot(spawnLocAtomic.get().getPitch());
-+
-+            // Canvas end - region threading
-+            ServerPlayer.this.setDeltaMovement(Vec3.ZERO);
-+            // placeInAsync will update the world
-+
-+            this.placeInAsync(
-+                origin,
-+                // use the load chunk flag just in case the spawn loc isn't loaded, and to ensure the chunks
-+                // stay loaded for a bit with the teleport ticket
-+                ((org.bukkit.craftbukkit.CraftWorld)spawnLocAtomic.get().getWorld()).getHandle(), // Canvas - region threading
-+                TELEPORT_FLAG_LOAD_CHUNK | TELEPORT_FLAGS_PLAYER_RESPAWN,
-+                passengerTree, // note: we expect this to just be the player, no passengers
-+                (_) -> {
-+
-+                    // now the player is in the world, and can receive sound and can decrement the anchor charge
-+                    if (respawnArgs.usedRespawnAnchor) { // Canvas - region threading
-+                        ServerPlayer.this.connection.send(
-+                            new net.minecraft.network.protocol.game.ClientboundSoundPacket(
-+                                net.minecraft.sounds.SoundEvents.RESPAWN_ANCHOR_DEPLETE, net.minecraft.sounds.SoundSource.BLOCKS,
-+                                ServerPlayer.this.getX(), ServerPlayer.this.getY(), ServerPlayer.this.getZ(),
-+                                1.0F, 1.0F, ServerPlayer.this.level().getRandom().nextLong()
-+                            )
-+                        );
-+                        // Canvas start - region threading
-+                        // we fix the anchor charge to be thread-safe, so this should be fine
-+                        if (
-+                            respawnArgs.respawnPosAngle != null &&
-+                            respawnArgs.respawnPosAngle.consumeAnchorCharge != null
-+                        ) respawnArgs.respawnPosAngle.consumeAnchorCharge.run();
-+                        // Canvas end - region threading
-+                    }
-+
-+                    ServerPlayer.this.connection.restartClientLoadTimerAfterRespawn();
-+                    // now the respawn logic is complete
-+
-+                    // last, call the function callback
-+                    if (respawnComplete != null) {
-+                        respawnComplete.accept(ServerPlayer.this);
-+                    }
-+                    // Canvas start - region threading
-+
-+                    new io.canvasmc.canvas.event.PlayerPostRespawnAsyncEvent(
-+                        ServerPlayer.this.getBukkitEntity(),
-+                        spawnLoc,
-+                        respawnArgs.isBedSpawn,
-+                        respawnArgs.usedRespawnAnchor,
-+                        respawnArgs.missingRespawnBlock,
-+                        reason
-+                    ).callEvent();
-+                    // Canvas end - region threading
-+                }, true // Canvas - region threading - set respawning arg
-+            );
-+            // Canvas start - region threading
-+            };
 +            final org.bukkit.Location eventRespawnLocation = respawnEvent.getRespawnLocation();
-+            // set the atomic, then compare locations
-+            spawnLocAtomic.set(eventRespawnLocation);
-+            if (spawnLoc != eventRespawnLocation) {
++            final Runnable placeRespawned = () -> this.placeRespawnedPlayer(
++                origin, passengerTree, respawnArgs, spawnLocation, eventRespawnLocation, respawnComplete, reason
++            );
++
++            if (spawnLocation != eventRespawnLocation) {
++
 +                // event changed the location, load async and then call finalizer
 +                // use all the events location for this, they may have changed the world
++
 +                final ServerLevel respawnAt = ((org.bukkit.craftbukkit.CraftWorld) eventRespawnLocation.getWorld()).getHandle();
 +
 +                // load chunks, give 1 chunk of radius to avoid syncloading stuff
 +                respawnAt.canvas$loadOrRunAtChunksAsync(
 +                    new BlockPos(eventRespawnLocation.getBlockX(), eventRespawnLocation.getBlockY(), eventRespawnLocation.getBlockZ()),
-+                    16, ca.spottedleaf.concurrentutil.util.Priority.HIGHER, finalize
++                    RESPAWN_LOAD_RADIUS,
++                    ca.spottedleaf.concurrentutil.util.Priority.HIGHER,
++                    placeRespawned
 +                );
 +            } else {
 +                // event didn't modify location, run finalizer
-+                finalize.run();
++                placeRespawned.run();
 +            }
-+            // Canvas end - region threading
 +        });
-+    // Canvas start - region threading
-+        if (canvas$isDisplayingEndCredits) {
 +
-+            LOGGER.info("Displaying end credits for {}", getScoreboardName());
-+
-+            // we are displaying the end credits, we shouldn't run
-+            // part 2 QUITE yet, but we need to place tickets to keep
-+            // this region active and ticking our connection
-+
-+            //noinspection rawtypes
-+            final Ticket ticket = new Ticket(TicketType.END_CREDITS, ChunkMap.FORCED_TICKET_LEVEL);
-+
-+            final int chunkX = chunkPosition().x();
-+            final int chunkZ = chunkPosition().z();
-+            final int radius = 1;
-+
-+            // place back in connections and add to end credits list
-+            final io.papermc.paper.threadedregions.RegionizedWorldData currentWorldData = this.level().getCurrentWorldData();
-+
-+            currentWorldData.addConnection(this);
-+            currentWorldData.addToEndCredits(this);
-+
-+            // place the tickets around the position with the radius
-+            for (int x = chunkX - radius; x <= chunkX + radius; x++) {
-+                for (int z = chunkZ - radius; z <= chunkZ + radius; z++) {
-+                    origin.getChunkSource().addTicket(ticket, new ChunkPos(x, z));
-+                }
-+            }
-+
-+            canvas$exitEndCreditsCallback = () -> {
-+                ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(this, "Cannot complete end credits lifecycle async");
-+                LOGGER.info("Received signal to exit credits, completing respawn for {}", getScoreboardName());
-+
-+                // remove the player from the connections again and remove from end credits list
-+                final io.papermc.paper.threadedregions.RegionizedWorldData worldData = this.level().getCurrentWorldData();
-+
-+                worldData.removeConnection(this);
-+                worldData.removeFromEndCredits(this);
-+
-+                for (int x = chunkX - radius; x <= chunkX + radius; x++) {
-+                    for (int z = chunkZ - radius; z <= chunkZ + radius; z++) {
-+                        origin.getChunkSource().ticketStorage.removeTicket(ticket, new ChunkPos(x, z));
-+                    }
-+                }
-+
-+                // complete respawn part 2
-+                respawnPart2(respawnWorld, respawnArgs, spawnPosComplete, alive, respawnConfig);
-+            };
++        if (placeImmediately) {
++            this.resolveRespawnPosition(respawnWorld, respawnArgs, positionCompleteCallback, alive, respawnConfig);
 +        }
 +        else {
-+            // not displaying end credits, run respawn part 2
-+            respawnPart2(respawnWorld, respawnArgs, spawnPosComplete, alive, respawnConfig);
++            // we shouldnt place rn(end credits?), delay this for later
++            delayedRespawnCompletion = () -> {
++                this.resolveRespawnPosition(respawnWorld, respawnArgs, positionCompleteCallback, alive, respawnConfig);
++            };
 +        }
 +    }
 +
-+    private static class RespawnArgs {
-+        boolean missingRespawnBlock = false;
-+        boolean isBedSpawn = false;
-+        boolean usedRespawnAnchor = false;
-+        @Nullable
-+        RespawnPosAngle respawnPosAngle = null;
++    private void placeRespawnedPlayer(
++        final ServerLevel origin,
++        final EntityTreeNode passengerTree,
++        final RespawnArgs respawnArgs,
++        final org.bukkit.Location resolvedLocation,
++        final org.bukkit.Location eventLocation,
++        final java.util.function.@Nullable Consumer<ServerPlayer> respawnComplete,
++        final org.bukkit.event.player.PlayerRespawnEvent.RespawnReason reason
++    ) {
++        ServerPlayer.this.setPosRaw(
++            eventLocation.getX(),
++            eventLocation.getY(),
++            eventLocation.getZ()
++        );
++        ServerPlayer.this.setYRot(eventLocation.getYaw());
++        ServerPlayer.this.setYHeadRot(eventLocation.getYaw());
++        ServerPlayer.this.setXRot(eventLocation.getPitch());
++        ServerPlayer.this.setDeltaMovement(Vec3.ZERO);
++
++        // placeInAsync will update the world
++        this.placeInAsync(
++            origin,
++            // use the load chunk flag just in case the spawn loc isn't loaded, and to ensure the chunks
++            // stay loaded for a bit with the teleport ticket
++            ((org.bukkit.craftbukkit.CraftWorld) eventLocation.getWorld()).getHandle(),
++            TELEPORT_FLAG_LOAD_CHUNK | TELEPORT_FLAGS_PLAYER_RESPAWN,
++            passengerTree, // note: we expect this to just be the player, no passengers
++            (_) -> {
++                // now the player is in the world, and can receive sound and can decrement the anchor charge
++                if (respawnArgs.usedRespawnAnchor) {
++                    ServerPlayer.this.connection.send(
++                        new net.minecraft.network.protocol.game.ClientboundSoundPacket(
++                            net.minecraft.sounds.SoundEvents.RESPAWN_ANCHOR_DEPLETE, net.minecraft.sounds.SoundSource.BLOCKS,
++                            ServerPlayer.this.getX(), ServerPlayer.this.getY(), ServerPlayer.this.getZ(),
++                            1.0F, 1.0F, ServerPlayer.this.level().getRandom().nextLong()
++                        )
++                    );
++
++                    // we fix the anchor charge to be thread-safe, so this should be fine
++                    if (
++                        respawnArgs.respawnPosAngle != null &&
++                        respawnArgs.respawnPosAngle.consumeAnchorCharge != null
++                    ) respawnArgs.respawnPosAngle.consumeAnchorCharge.run();
++                }
++
++                ServerPlayer.this.connection.restartClientLoadTimerAfterRespawn();
++                // now the respawn logic is complete
++
++                // last, call the function callback
++                if (respawnComplete != null) {
++                    respawnComplete.accept(ServerPlayer.this);
++                }
++
++                new io.canvasmc.canvas.event.PlayerPostRespawnAsyncEvent(
++                    ServerPlayer.this.getBukkitEntity(),
++                    resolvedLocation,
++                    respawnArgs.isBedSpawn,
++                    respawnArgs.usedRespawnAnchor,
++                    respawnArgs.missingRespawnBlock,
++                    reason
++                ).callEvent();
++            }, true
++        );
 +    }
 +
-+    private void respawnPart2(
++    private void resolveRespawnPosition(
 +        @Nullable
 +        final ServerLevel respawnWorld,
 +        final RespawnArgs respawnArgs,
-+        final ca.spottedleaf.concurrentutil.completable.CallbackCompletable<org.bukkit.Location> spawnPosComplete,
++        final ca.spottedleaf.concurrentutil.completable.CallbackCompletable<org.bukkit.Location> positionCompleteCallback,
 +        final boolean alive,
 +        @Nullable
 +        final RespawnConfig respawnConfig
 +    ) {
 +        final ServerLevel overworld = this.server.overworld();
-+    // Canvas end - region threading
 +        // find and modify respawn block state
-+        if (respawnWorld == null || respawnConfig == null || respawnWorld.canvas$unloadTicket.isPresent()) { // Canvas - region threading
++        if (respawnWorld == null || respawnConfig == null || respawnWorld.canvas$unloadTicket.isPresent()) {
 +            // default to regular spawn
-+            fudgeSpawnLocation(overworld, spawnPosComplete);; // Canvas - region threading
++            fudgeSpawnLocation(overworld, positionCompleteCallback);
 +        } else {
 +            // load chunk for block
 +            // give at least 1 radius of loaded chunks so that we do not sync load anything
-+            final int radiusBlocks = 16;
-+            respawnWorld.moonrise$loadChunksAsync(respawnConfig.respawnData.pos(), radiusBlocks,
++            respawnWorld.moonrise$loadChunksAsync(
++                respawnConfig.respawnData.pos(),
++                RESPAWN_LOAD_RADIUS,
 +                ca.spottedleaf.concurrentutil.util.Priority.HIGHER,
 +                (_) -> {
-+                    ServerPlayer.RespawnPosAngle spawnPos = ServerPlayer.findRespawnAndUseSpawnBlock(
++                    final ServerPlayer.RespawnPosAngle spawnPos = ServerPlayer.findRespawnAndUseSpawnBlock(
 +                        respawnWorld, respawnConfig, !alive
 +                    ).orElse(null);
++
 +                    if (spawnPos == null) {
-+                        respawnArgs.missingRespawnBlock = true; // Canvas - region threading
++                        respawnArgs.missingRespawnBlock = true;
++
 +                        // no spawn
 +                        ServerPlayer.this.connection.send(
 +                            new ClientboundGameEventPacket(ClientboundGameEventPacket.NO_RESPAWN_BLOCK_AVAILABLE, 0.0F)
@@ -23471,41 +23486,48 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
 +                        ServerPlayer.this.setRespawnPosition(
 +                            null, false, com.destroystokyo.paper.event.player.PlayerSetSpawnEvent.Cause.PLAYER_RESPAWN
 +                        );
++
 +                        // default to regular spawn
-+                        fudgeSpawnLocation(overworld, spawnPosComplete); // Canvas - region threading
++                        fudgeSpawnLocation(overworld, positionCompleteCallback);
 +                        return;
 +                    }
 +
-+                    final boolean isRespawnAnchor = respawnWorld.getBlockState(respawnConfig.respawnData.pos()).is(net.minecraft.world.level.block.Blocks.RESPAWN_ANCHOR);
++                    final boolean isRespawnAnchor = respawnWorld.getBlockState(respawnConfig.respawnData.pos()).is(Blocks.RESPAWN_ANCHOR);
 +
-+                    // Canvas start - region threading
-+                    respawnArgs.isBedSpawn = respawnWorld.getBlockState(respawnConfig.respawnData.pos()).is(net.minecraft.tags.BlockTags.BEDS); // Canvas - region threading
++                    respawnArgs.isBedSpawn = respawnWorld.getBlockState(respawnConfig.respawnData.pos()).is(BlockTags.BEDS);
 +                    respawnArgs.usedRespawnAnchor = !alive && isRespawnAnchor;
 +                    respawnArgs.respawnPosAngle = spawnPos;
-+                    // Canvas end - region threading
 +
 +                    // finished now, pass the location on
-+                    spawnPosComplete.complete(
-+                        io.papermc.paper.util.MCUtil.toLocation(respawnWorld, spawnPos.position(), spawnPos.yaw(), 0.0f)
-+                    );
-+                    return;
++                    positionCompleteCallback.complete(org.bukkit.craftbukkit.util.CraftLocation.toBukkit(
++                        spawnPos.position(), respawnWorld, spawnPos.yaw(), 0.0f
++                    ));
 +                }
 +            );
 +        }
 +    }
 +
 +    @Override
-+    protected void teleportSyncSameRegion(Vec3 pos, Float yaw, Float pitch, Vec3 velocity) {
++    protected void teleportSyncSameRegion(
++        final Vec3 pos,
++        @Nullable
++        final Float yaw,
++        @Nullable
++        final Float pitch,
++        @Nullable
++        final Vec3 velocity
++    ) {
 +        if (yaw != null) {
-+            this.setYRot(yaw.floatValue());
-+            this.setYHeadRot(yaw.floatValue());
++            this.setYRot(yaw);
++            this.setYHeadRot(yaw);
 +        }
 +        if (pitch != null) {
-+            this.setXRot(pitch.floatValue());
++            this.setXRot(pitch);
 +        }
 +        if (velocity != null) {
 +            this.setDeltaMovement(velocity);
 +        }
++
 +        this.connection.internalTeleport(
 +            new net.minecraft.world.entity.PositionMoveRotation(
 +                pos, this.getDeltaMovement(), this.getYRot(), this.getXRot()
@@ -23518,17 +23540,28 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
 +    }
 +
 +    @Override
-+    protected ServerPlayer transformForAsyncTeleport(ServerLevel destination, Vec3 pos, Float yaw, Float pitch, Vec3 velocity) {
++    protected ServerPlayer transformForAsyncTeleport(
++        final ServerLevel destination,
++        @Nullable
++        final Vec3 pos,
++        @Nullable
++        final Float yaw,
++        @Nullable
++        final Float pitch,
++        @Nullable
++        final Vec3 velocity
++    ) {
++        final ServerLevel world = this.level();
++
 +        // must be manually removed from connections
-+        this.level().getCurrentWorldData().removeConnection(this);
-+        this.level().removePlayerImmediately(this, Entity.RemovalReason.CHANGED_DIMENSION);
++        world.getCurrentWorldData().removeConnection(this);
++        world.removePlayerImmediately(this, Entity.RemovalReason.CHANGED_DIMENSION);
 +
 +        this.setServerLevel(destination);
 +        this.transform(pos, yaw, pitch, velocity);
 +
 +        return this;
 +    }
-+    // Canvas start - region threading
 +
 +    @Override
 +    public void postChangeDimension() {
@@ -23551,9 +23584,23 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
 +    }
 +
 +    @Override
-+    // add "boolean respawning" arg
-+    protected void placeSingleSync(ServerLevel originWorld, ServerLevel destination, EntityTreeNode treeNode, long teleportFlags, boolean respawning) {
-+    // Canvas end - region threading
++    protected void placeSingleSync(
++        final ServerLevel originWorld,
++        final ServerLevel destination,
++        final EntityTreeNode treeNode,
++        final long teleportFlags
++    ) {
++        this.placeSingleSync(originWorld, destination, treeNode, teleportFlags, false);
++    }
++
++    @Override
++    protected void placeSingleSync(
++        final ServerLevel originWorld,
++        final ServerLevel destination,
++        final EntityTreeNode treeNode,
++        final long teleportFlags,
++        final boolean respawning
++    ) {
 +        if (destination == originWorld && (teleportFlags & TELEPORT_FLAGS_PLAYER_RESPAWN) == 0L) {
 +            this.unsetRemoved();
 +            destination.addDuringTeleport(this);
@@ -23561,8 +23608,9 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
 +            // must be manually added to connections
 +            this.level().getCurrentWorldData().addConnection(this);
 +
-+            // required to set up the pending teleport stuff to the client, and to actually update
-+            // the player's position clientside
++            // required to set up the pending teleport stuff to the client, and to
++            // actually update the player's position clientside
++
 +            this.connection.internalTeleport(
 +                new net.minecraft.world.entity.PositionMoveRotation(
 +                    this.position(), this.getDeltaMovement(), this.getYRot(), this.getXRot()
@@ -23573,14 +23621,15 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
 +
 +            this.postChangeDimension();
 +        } else {
-+            // Modelled after PlayerList#respawn
++            // modeled after PlayerList#respawn
 +
-+            // We avoid checking for disconnection here, which means we do not have to add/remove from
++            // we avoid checking for disconnection here, which means we do not have to add/remove from
 +            // the player list here. We can let this be properly handled by the connection handler
 +
 +            // pre-add logic
-+            PlayerList playerlist = this.server.getPlayerList();
-+            net.minecraft.world.level.storage.LevelData worlddata = destination.getLevelData();
++            final PlayerList playerlist = this.server.getPlayerList();
++            final LevelData worlddata = destination.getLevelData();
++
 +            this.connection.restartClientLoadTimerAfterRespawn(); // Paper - reset client world load status on cross-dimension teleport
 +            this.connection.send(
 +                new ClientboundRespawnPacket(
@@ -23588,9 +23637,12 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
 +                    (teleportFlags & TELEPORT_FLAGS_PLAYER_RESPAWN) == 0L ? (byte)1 : (byte)0
 +                )
 +            );
-+            // don't bother with the chunk cache radius and simulation distance packets, they are handled
-+            // by the chunk loader
++
++            // don't bother with the chunk cache radius and simulation distance
++            // packets, they are handled by the chunk loader
++
 +            this.setServerLevel(destination); // important that destination != null
++
 +            // we can delay teleport until later, the player position is already set up at the target
 +            this.setShiftKeyDown(false);
 +
@@ -23616,8 +23668,9 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
 +            // must be manually added to connections
 +            this.level().getCurrentWorldData().addConnection(this);
 +
-+            // required to set up the pending teleport stuff to the client, and to actually update
-+            // the player's position clientside
++            // required to set up the pending teleport stuff to the client, and
++            // to actually update the player's position clientside
++
 +            this.connection.internalTeleport(
 +                new net.minecraft.world.entity.PositionMoveRotation(
 +                    this.position(), this.getDeltaMovement(), this.getYRot(), this.getXRot()
@@ -23643,46 +23696,23 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
 +            this.lastSentHealth = -1.0F;
 +            this.lastSentFood = -1;
 +
-+            this.triggerDimensionChangeTriggers(originWorld, respawning); // Canvas - region threading
++            this.triggerDimensionChangeTriggers(originWorld, respawning);
 +
 +            // finished
-+
 +            this.postChangeDimension();
 +        }
 +    }
 +
-+    // Canvas start - region threading
 +    @Override
-+    protected void placeSingleSync(ServerLevel originWorld, ServerLevel destination, EntityTreeNode treeNode, long teleportFlags) {
-+        this.placeSingleSync(originWorld, destination, treeNode, teleportFlags, false);
-+    }
-+
-+    // Canvas end - region threading
-+    @Override
-+    public boolean endPortalLogicAsync(BlockPos portalPos) {
++    public boolean endPortalLogicAsync(final BlockPos portalPos) {
 +        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(this, "Cannot portal entity async");
 +
 +        if (this.level().getTypeKey() == net.minecraft.world.level.dimension.LevelStem.END) {
 +            if (!this.canPortalAsync(null, false)) {
 +                return false;
 +            }
-+            this.wonGame = true;
-+            // Canvas start - region threading
-+            // we need to remove the player *first*, and then display
-+            // the end credits, or else we get the player stuck in the
-+            // void, and they can't escape...
-+            this.canvas$isDisplayingEndCredits = !this.seenCredits && !this.level().paperConfig().misc.disableEndCredits; // ensure we respect paper config
-+            io.canvasmc.canvas.event.PlayerViewEndCreditsEvent viewEndCreditsEvent = new io.canvasmc.canvas.event.PlayerViewEndCreditsEvent(
-+                getBukkitEntity(), this.canvas$isDisplayingEndCredits
-+            );
-+            viewEndCreditsEvent.callEvent();
-+            this.canvas$isDisplayingEndCredits = viewEndCreditsEvent.willShowCredits();
-+            this.exitEndCredits(); // note: this calls 'unRide()'
-+            if (this.canvas$isDisplayingEndCredits) {
-+                this.connection.send(new ClientboundGameEventPacket(ClientboundGameEventPacket.WIN_GAME, 0.0F));
-+                this.seenCredits = true; // mark seen the end credits
-+            }
-+            // Canvas end - region threading
++
++            this.enterEndCredits();
 +            return true;
 +        } else {
 +            return super.endPortalLogicAsync(portalPos);
@@ -23690,14 +23720,19 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
 +    }
 +
 +    @Override
-+    protected void prePortalLogic(ServerLevel origin, ServerLevel destination, PortalType type) {
++    protected void prePortalLogic(
++        final ServerLevel origin, final ServerLevel destination, final PortalType type
++    ) {
 +        super.prePortalLogic(origin, destination, type);
-+        if (origin.getTypeKey() == net.minecraft.world.level.dimension.LevelStem.OVERWORLD && destination.getTypeKey() == net.minecraft.world.level.dimension.LevelStem.NETHER) {
++        if (
++            origin.getTypeKey() == net.minecraft.world.level.dimension.LevelStem.OVERWORLD
++            && destination.getTypeKey() == net.minecraft.world.level.dimension.LevelStem.NETHER
++        ) {
 +            this.enteredNetherPosition = this.position();
 +        }
 +    }
 +
-+    // Folia end - region threading
++    // Folia & Canvas end - region threading
      @Override
      public @Nullable ServerPlayer teleport(TeleportTransition transition) { // Paper - make non-final
 +        // Folia start - region threading
@@ -23708,7 +23743,7 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
          if (this.isSleeping()) return null; // CraftBukkit - SPIGOT-3154
          if (this.isRemoved()) {
              return null;
-@@ -1691,7 +2446,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1691,7 +2538,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          this.connection.send(new ClientboundPlayerRotationPacket(yRot, relativeY, xRot, relativeX));
      }
  
@@ -23717,7 +23752,7 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
          ResourceKey<Level> oldKey = oldLevel.dimension();
          ResourceKey<Level> newKey = this.level().dimension();
          // CraftBukkit start
-@@ -1710,7 +2465,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1710,7 +2557,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
  
          if (oldMainDimensionKey == Level.NETHER && newMainDimensionKey == Level.OVERWORLD && this.enteredNetherPosition != null) {
              // CraftBukkit end
@@ -23726,7 +23761,7 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
          }
  
          if (newMainDimensionKey != Level.NETHER) { // CraftBukkit
-@@ -1719,6 +2474,12 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1719,6 +2566,12 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          this.gameMode.hasDelayedDestroy = false; // Paper
      }
  
@@ -23739,7 +23774,7 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
      @Override
      public boolean broadcastToPlayer(final ServerPlayer player) {
          return player.isSpectator() ? this.getCamera() == this : !this.isSpectator() && super.broadcastToPlayer(player);
-@@ -1902,7 +2663,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1902,7 +2755,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
  
      @Override
      protected void pushEntities() {
@@ -23748,7 +23783,7 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
              super.pushEntities();
          }
      }
-@@ -1925,6 +2686,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1925,6 +2778,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
  
      @Override
      public OptionalInt openMenu(final @Nullable MenuProvider provider) {
@@ -23756,7 +23791,7 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
          if (provider == null) {
              return OptionalInt.empty();
          }
-@@ -2064,6 +2826,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -2064,6 +2918,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      }
      @Override
      public void closeContainer(org.bukkit.event.inventory.InventoryCloseEvent.Reason reason) {
@@ -23764,7 +23799,7 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
          org.bukkit.craftbukkit.event.CraftEventFactory.handleInventoryCloseEvent(this, reason); // CraftBukkit
          // Paper end - Inventory close reason
          this.connection.send(new ClientboundContainerClosePacket(this.containerMenu.containerId));
-@@ -2664,7 +3427,30 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -2664,7 +3519,30 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          return this.camera == null ? this : this.camera;
      }
  
@@ -23795,7 +23830,7 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
          Entity oldCamera = this.getCamera();
          this.camera = newCamera == null ? this : newCamera;
          if (oldCamera != this.camera) {
-@@ -2683,16 +3469,21 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -2683,16 +3561,21 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
                  }
              }
              // Paper end - Add PlayerStartSpectatingEntityEvent and PlayerStopSpectatingEntity
@@ -23824,7 +23859,7 @@ index aa84f9e2b39e7dc151cdfc869569030f606a8f21..06539a22316a6bddbcfdfe6bf33d8eff
          }
      }
  
-@@ -3232,7 +4023,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -3232,7 +4115,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          this.experienceLevel = this.newLevel;
          this.totalExperience = this.newTotalExp;
          this.experienceProgress = 0;
@@ -23929,24 +23964,22 @@ index 0ed50d2c0a90dbece83b6aded47f2d56723c9df8..d1d471cedd0a5eba94454b0d5dd0d019
                  return InteractionResult.CONSUME;
              } else {
 diff --git a/net/minecraft/server/level/TicketType.java b/net/minecraft/server/level/TicketType.java
-index fed2a68bf1a9e9a169c0235e129346b9b624170b..6b44d3e854b4ccc9c53ce9de05dab1c6ca1c6774 100644
+index fed2a68bf1a9e9a169c0235e129346b9b624170b..304d61c59734b6ad07645d0c5fe2778bca4f242d 100644
 --- a/net/minecraft/server/level/TicketType.java
 +++ b/net/minecraft/server/level/TicketType.java
-@@ -68,6 +68,17 @@ public final class TicketType<T> implements ca.spottedleaf.moonrise.patches.chun
+@@ -68,6 +68,15 @@ public final class TicketType<T> implements ca.spottedleaf.moonrise.patches.chun
      public static final TicketType PLUGIN_TICKET = register("plugin_ticket", NO_TIMEOUT, FLAG_LOADING | FLAG_SIMULATION); static { ((TicketType<org.bukkit.plugin.Plugin>)PLUGIN_TICKET).moonrise$setIdentifierComparator((org.bukkit.plugin.Plugin p1, org.bukkit.plugin.Plugin p2) -> p1.getName().compareTo(p2.getName())); } // Paper // Paper - rewrite chunk system
      public static final TicketType FUTURE_AWAIT = register("future_await", NO_TIMEOUT, FLAG_LOADING | FLAG_SIMULATION); // Paper
      public static final TicketType CHUNK_LOAD = register("chunk_load", NO_TIMEOUT, FLAG_LOADING); // Paper - moonrise
-+    // Folia start - region threading
++    // Folia & Canvas start - region threading
 +    public static final TicketType DELAYED = register("folia:delay", 5L, FLAG_LOADING | FLAG_SIMULATION);
 +    public static final TicketType<Long> END_GATEWAY_EXIT_SEARCH = ca.spottedleaf.moonrise.patches.chunk_system.ticket.ChunkSystemTicketType.create("folia:end_gateway_exit_search", Long::compareTo);
 +    public static final TicketType<Long> NETHER_PORTAL_DOUBLE_CHECK = ca.spottedleaf.moonrise.patches.chunk_system.ticket.ChunkSystemTicketType.create("folia:nether_portal_double_check", Long::compareTo);
 +    public static final TicketType<Long> TELEPORT_HOLD_TICKET = ca.spottedleaf.moonrise.patches.chunk_system.ticket.ChunkSystemTicketType.create("folia:teleport_hold_ticket", Long::compareTo);
++    public static final TicketType<Long> DISCONNECT_TICKET = ca.spottedleaf.moonrise.patches.chunk_system.ticket.ChunkSystemTicketType.create("disconnect_ticket", Long::compareTo);
 +    public static final TicketType REGION_SCHEDULER_API_HOLD = register("folia:region_scheduler_api_hold", 0L, FLAG_LOADING | FLAG_SIMULATION);
-+    // Canvas start - region threading
-+    public static final TicketType END_CREDITS = register("canvas:end_credits", NO_TIMEOUT, FLAG_LOADING | FLAG_SIMULATION | FLAG_KEEP_DIMENSION_ACTIVE);
 +    public static final TicketType REGION_PROFILING_HOLD = register("canvas:region_profiler_hold", NO_TIMEOUT, FLAG_LOADING | FLAG_SIMULATION | FLAG_KEEP_DIMENSION_ACTIVE);
-+    // Canvas end - region threading
-+    // Folia end - region threading
++    // Folia & Canvas end - region threading
  
      private static TicketType register(final String name, final long timeout, final @TicketType.Flags int flags) {
          return Registry.register(BuiltInRegistries.TICKET_TYPE, name, new TicketType(timeout, flags));
@@ -24080,14 +24113,14 @@ index bf35c746b047b559157e599950d388ac3d96b9fd..b54938f4eaccbbd86f6382d5ea600cdb
          this.connection.disconnectNonBlocking(disconnectionDetails);
          // Paper end - custom shutdown disconnect message
 diff --git a/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java b/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
-index f775139fcb1058a1f5f8adc4556f25fda2a37367..03f5b1b367620b40694618080e4e3a6fa3f3d30f 100644
+index f775139fcb1058a1f5f8adc4556f25fda2a37367..15fbb2482ac1d6261f8f5f1a41a0650a43dbfeb1 100644
 --- a/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
 @@ -53,6 +53,7 @@ public class ServerConfigurationPacketListenerImpl extends ServerCommonPacketLis
      private @Nullable SynchronizeRegistriesTask synchronizeRegistriesTask;
      private @Nullable PrepareSpawnTask prepareSpawnTask;
      public io.papermc.paper.connection.PaperPlayerConfigurationConnection paperConnection; // Paper
-+    public net.minecraft.server.level.ServerPlayer switchToMain; // Folia - region threading - rewrite login process
++    public net.minecraft.server.level.@Nullable ServerPlayer switchToMain; // Folia - region threading - rewrite login process
  
      public ServerConfigurationPacketListenerImpl(final MinecraftServer server, final Connection connection, final CommonListenerCookie cookie) {
          super(server, connection, cookie);
@@ -24191,7 +24224,7 @@ index 9952503bc3f752dfdde3348f1891ba62e9c8d2d8..1ae8d7c814a09eb0e42a504dee213da5
              }
              // Spigot end
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e24377482104 100644
+index 7194c73035ed6211f0d09767bd0f595084fc4e87..b8112d4856f7d86cca5073193b8095808be47ac9 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 @@ -307,10 +307,14 @@ public class ServerGamePacketListenerImpl
@@ -24212,39 +24245,53 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
      private int dropCount = 0;
  
      private boolean hasMoved = false;
-@@ -328,7 +332,7 @@ public class ServerGamePacketListenerImpl
+@@ -328,7 +332,35 @@ public class ServerGamePacketListenerImpl
      private int nextChatIndex;
      private final MessageSignatureCache messageSignatureCache = MessageSignatureCache.createDefault();
      private final FutureChain chatMessageChain;
 -    public boolean waitingForSwitchToConfig;
-+    public volatile boolean waitingForSwitchToConfig; // Folia - rewrite login process - fix bad ordering of this field write
++    // Folia & Canvas start - region threading & rewrite login process
++    private static final java.util.concurrent.atomic.AtomicLong DISCONNECT_TICKET_ID_GENERATOR = new java.util.concurrent.atomic.AtomicLong();
++
++    // fix bad ordering of this field write
++    public volatile boolean waitingForSwitchToConfig;
++    public volatile boolean detachedForEndCredits;
++
++    @SuppressWarnings("UnnecessaryBoxing") // i dont care
++    public final Long disconnectTicketId = Long.valueOf(DISCONNECT_TICKET_ID_GENERATOR.getAndIncrement());
++
++    public net.minecraft.world.level.@Nullable ChunkPos disconnectPos;
++
++    public boolean isOwnedByGlobalTick() {
++        return this.waitingForSwitchToConfig || this.detachedForEndCredits;
++    }
++
++    public boolean shouldScheduleToGlobal(final Packet<?> packet) {
++        if (this.waitingForSwitchToConfig) {
++            return true;
++        }
++
++        if (this.detachedForEndCredits) {
++            return packet instanceof ServerboundClientCommandPacket command && command.getAction() == ServerboundClientCommandPacket.Action.PERFORM_RESPAWN;
++        }
++
++        return false;
++    }
++
++    // Folia & Canvas end - region threading & rewrite login process
      private boolean waitingForRespawn;
      private int clientLoadedTimeoutTimer;
      private int lastSupportedBlocksSend;
-@@ -338,6 +342,13 @@ public class ServerGamePacketListenerImpl
-     private final io.papermc.paper.event.packet.ClientTickEndEvent tickEndEvent; // Paper - add client tick end event
-     public final io.papermc.paper.connection.PaperPlayerGameConnection playerGameConnection; // Paper
- 
-+    // Folia start - region threading
-+    public net.minecraft.world.level.ChunkPos disconnectPos;
-+    private static final java.util.concurrent.atomic.AtomicLong DISCONNECT_TICKET_ID_GENERATOR = new java.util.concurrent.atomic.AtomicLong();
-+    public static final net.minecraft.server.level.TicketType<Long> DISCONNECT_TICKET = ca.spottedleaf.moonrise.patches.chunk_system.ticket.ChunkSystemTicketType.create("disconnect_ticket", Long::compareTo);
-+    public final Long disconnectTicketId = Long.valueOf(DISCONNECT_TICKET_ID_GENERATOR.getAndIncrement());
-+
-+    // Folia end - region threading
-     public ServerGamePacketListenerImpl(final MinecraftServer server, final Connection connection, final ServerPlayer player, final CommonListenerCookie cookie) {
-         super(server, connection, cookie);
-         this.commandSpamThrottler = new TickThrottler(20, 20 * server.getCommandSpamThresholdSeconds());
-@@ -368,13 +379,19 @@ public class ServerGamePacketListenerImpl
+@@ -368,13 +400,19 @@ public class ServerGamePacketListenerImpl
  
      @Override
      public void tick() {
-+        // Folia start - region threading
++        // Folia & Canvas start - region threading
 +        this.keepConnectionAlive();
-+        if (this.player.wonGame) {
++        if (this.detachedForEndCredits) {
 +            return;
 +        }
-+        // Folia end - region threading
++        // Folia & Canvas end - region threading
          if (this.ackBlockChangesUpTo > -1) {
              this.send(new ClientboundBlockChangedAckPacket(this.ackBlockChangesUpTo));
              this.ackBlockChangesUpTo = -1;
@@ -24256,7 +24303,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
              this.chatSpamThrottler.tick();
              this.commandSpamThrottler.tick();
              this.dropSpamThrottler.tick();
-@@ -465,6 +482,19 @@ public class ServerGamePacketListenerImpl
+@@ -465,6 +503,19 @@ public class ServerGamePacketListenerImpl
          this.lastGoodX = this.player.getX();
          this.lastGoodY = this.player.getY();
          this.lastGoodZ = this.player.getZ();
@@ -24276,7 +24323,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
      }
  
      @Override
-@@ -598,9 +628,10 @@ public class ServerGamePacketListenerImpl
+@@ -598,9 +649,10 @@ public class ServerGamePacketListenerImpl
                  movedDist = Math.max(movedDist, singleMoveDist);
                  // Paper end - fix large move vectors killing the server
  
@@ -24289,7 +24336,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
  
                  ++this.receivedMovePacketCount;
                  int i = this.receivedMovePacketCount - this.knownMovePacketCount;
-@@ -687,7 +718,13 @@ public class ServerGamePacketListenerImpl
+@@ -687,7 +739,13 @@ public class ServerGamePacketListenerImpl
  
                  vehicle.absSnapTo(targetX, targetY, targetZ, targetYRot, targetXRot);
                  // CraftBukkit start - fire PlayerMoveEvent TODO: this should be removed.
@@ -24304,7 +24351,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
                  org.bukkit.entity.Player player = this.getCraftPlayer();
                  if (!this.hasMoved) {
                      this.lastPosX = startX;
-@@ -717,7 +754,23 @@ public class ServerGamePacketListenerImpl
+@@ -717,7 +775,23 @@ public class ServerGamePacketListenerImpl
  
                      // If the event is cancelled we move the player back to their old location.
                      if (event.isCancelled()) {
@@ -24329,7 +24376,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
                          return;
                      }
  
-@@ -725,7 +778,23 @@ public class ServerGamePacketListenerImpl
+@@ -725,7 +799,23 @@ public class ServerGamePacketListenerImpl
                      // there to avoid any 'Moved wrongly' or 'Moved too quickly' errors.
                      // We only do this if the Event was not cancelled.
                      if (!oldTo.equals(event.getTo()) && !event.isCancelled()) {
@@ -24354,7 +24401,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
                          return;
                      }
  
-@@ -801,6 +870,19 @@ public class ServerGamePacketListenerImpl
+@@ -801,6 +891,19 @@ public class ServerGamePacketListenerImpl
                  this.disconnect(Component.translatable("multiplayer.disconnect.invalid_player_movement"), org.bukkit.event.player.PlayerKickEvent.Cause.INVALID_PLAYER_MOVEMENT); // Paper - kick event cause
                  return;
              }
@@ -24374,7 +24421,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
  
              this.player
                  .absSnapTo(
-@@ -956,6 +1038,12 @@ public class ServerGamePacketListenerImpl
+@@ -956,6 +1059,12 @@ public class ServerGamePacketListenerImpl
      @Override
      public void handleSetCommandBlock(final ServerboundSetCommandBlockPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
@@ -24387,7 +24434,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
          if (!this.player.canUseGameMasterBlocks() && (!this.player.isCreative() || !this.player.getBukkitEntity().hasPermission("minecraft.commandblock"))) { // Paper - command block permission
              this.player.sendSystemMessage(Component.translatable("advMode.notAllowed"));
          } else {
-@@ -1017,6 +1105,12 @@ public class ServerGamePacketListenerImpl
+@@ -1017,6 +1126,12 @@ public class ServerGamePacketListenerImpl
      @Override
      public void handleSetCommandMinecart(final ServerboundSetCommandMinecartPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
@@ -24400,7 +24447,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
          if (!this.player.canUseGameMasterBlocks() && (!this.player.isCreative() || !this.player.getBukkitEntity().hasPermission("minecraft.commandblock"))) { // Paper - command block permission
              this.player.sendSystemMessage(Component.translatable("advMode.notAllowed"));
          } else {
-@@ -1185,7 +1279,7 @@ public class ServerGamePacketListenerImpl
+@@ -1185,7 +1300,7 @@ public class ServerGamePacketListenerImpl
      @Override
      public void handleSetStructureBlock(final ServerboundSetStructureBlockPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
@@ -24409,7 +24456,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
              BlockPos blockPos = packet.getPos();
              BlockState state = this.player.level().getBlockState(blockPos);
              if (this.player.level().getBlockEntity(blockPos) instanceof StructureBlockEntity structure) {
-@@ -1238,7 +1332,7 @@ public class ServerGamePacketListenerImpl
+@@ -1238,7 +1353,7 @@ public class ServerGamePacketListenerImpl
      @Override
      public void handleSetTestBlock(final ServerboundSetTestBlockPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
@@ -24418,7 +24465,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
              BlockPos blockPos = packet.position();
              BlockState initialState = this.player.level().getBlockState(blockPos);
              if (this.player.level().getBlockEntity(blockPos) instanceof TestBlockEntity testBlock) {
-@@ -1254,7 +1348,7 @@ public class ServerGamePacketListenerImpl
+@@ -1254,7 +1369,7 @@ public class ServerGamePacketListenerImpl
      public void handleTestInstanceBlockAction(final ServerboundTestInstanceBlockActionPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
          BlockPos pos = packet.pos();
@@ -24427,7 +24474,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
              if (packet.action() != ServerboundTestInstanceBlockActionPacket.Action.QUERY
                  && packet.action() != ServerboundTestInstanceBlockActionPacket.Action.INIT) {
                  blockEntity.set(packet.data());
-@@ -1297,7 +1391,7 @@ public class ServerGamePacketListenerImpl
+@@ -1297,7 +1412,7 @@ public class ServerGamePacketListenerImpl
      @Override
      public void handleSetJigsawBlock(final ServerboundSetJigsawBlockPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
@@ -24436,7 +24483,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
              BlockPos blockPos = packet.getPos();
              BlockState state = this.player.level().getBlockState(blockPos);
              if (this.player.level().getBlockEntity(blockPos) instanceof JigsawBlockEntity jigsaw) {
-@@ -1317,7 +1411,7 @@ public class ServerGamePacketListenerImpl
+@@ -1317,7 +1432,7 @@ public class ServerGamePacketListenerImpl
      @Override
      public void handleJigsawGenerate(final ServerboundJigsawGeneratePacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
@@ -24445,7 +24492,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
              BlockPos blockPos = packet.getPos();
              if (this.player.level().getBlockEntity(blockPos) instanceof JigsawBlockEntity jigsaw) {
                  jigsaw.generate(this.player.level(), packet.levels(), packet.keepJigsaws());
-@@ -1351,7 +1445,7 @@ public class ServerGamePacketListenerImpl
+@@ -1351,7 +1466,7 @@ public class ServerGamePacketListenerImpl
      public void handleEditBook(final ServerboundEditBookPacket packet) {
          // Paper start - Book size limits
          final io.papermc.paper.configuration.type.number.IntOr.Disabled pageMax = io.papermc.paper.configuration.GlobalConfiguration.get().itemValidation.bookSize.pageMax;
@@ -24454,7 +24501,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
              final List<String> pageList = packet.pages();
              long byteTotal = 0;
              final int maxBookPageSize = pageMax.intValue();
-@@ -1388,11 +1482,14 @@ public class ServerGamePacketListenerImpl
+@@ -1388,11 +1503,14 @@ public class ServerGamePacketListenerImpl
          }
          // Paper end - Book size limits
          // CraftBukkit start
@@ -24471,22 +24518,22 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
          // CraftBukkit end
          int slot = packet.slot();
          if (Inventory.isHotbarSlot(slot) || slot == 40) {
-@@ -1403,7 +1500,13 @@ public class ServerGamePacketListenerImpl
+@@ -1403,7 +1521,13 @@ public class ServerGamePacketListenerImpl
              Consumer<List<FilteredText>> handler = title.isPresent()
                  ? filteredContents -> this.signBook(filteredContents.get(0), filteredContents.subList(1, filteredContents.size()), slot)
                  : filteredContents -> this.updateBookContents(filteredContents, slot);
 -            this.filterTextPacket(contents).thenAcceptAsync(handler, this.server);
-+            // Folia start - region threading
-+            this.filterTextPacket(contents).thenAcceptAsync(handler, this.player::queuePacketTask).whenComplete((_, thrown) -> {
++            // Folia & Canvas start - region threading
++            this.filterTextPacket(contents).thenAcceptAsync(handler, this.player::scheduleTo).whenComplete((_, thrown) -> {
 +                if (thrown != null) {
 +                    LOGGER.error("Failed to handle book update packet", thrown);
 +                }
 +            });
-+            // Folia end - region threading
++            // Folia & Canvas end - region threading
          }
      }
  
-@@ -1443,12 +1546,16 @@ public class ServerGamePacketListenerImpl
+@@ -1443,12 +1567,16 @@ public class ServerGamePacketListenerImpl
          if (this.player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
              Entity entity = this.player.level().getEntity(packet.getEntityId());
              if (entity != null) {
@@ -24506,7 +24553,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
              }
          }
      }
-@@ -1467,9 +1574,19 @@ public class ServerGamePacketListenerImpl
+@@ -1467,9 +1595,19 @@ public class ServerGamePacketListenerImpl
      public void handleBlockEntityTagQuery(final ServerboundBlockEntityTagQueryPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
          if (this.player.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER)) {
@@ -24526,7 +24573,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
          }
      }
  
-@@ -1561,13 +1678,14 @@ public class ServerGamePacketListenerImpl
+@@ -1561,13 +1699,14 @@ public class ServerGamePacketListenerImpl
              } else {
                  boolean isFallFlying = this.player.isFallFlying();
                  ServerLevel level = this.player.level();
@@ -24544,7 +24591,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
  
                      if (deltaPackets > Math.max(this.allowedPlayerTicks, 5)) {
                      // CraftBukkit end - handle custom speeds and skipped ticks
-@@ -1734,7 +1852,23 @@ public class ServerGamePacketListenerImpl
+@@ -1734,7 +1873,23 @@ public class ServerGamePacketListenerImpl
  
                          // If the event is cancelled we move the player back to their old location.
                          if (event.isCancelled()) {
@@ -24569,7 +24616,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
                              return;
                          }
  
-@@ -1742,7 +1876,23 @@ public class ServerGamePacketListenerImpl
+@@ -1742,7 +1897,23 @@ public class ServerGamePacketListenerImpl
                          // there to avoid any 'Moved wrongly' or 'Moved too quickly' errors.
                          // We only do this if the Event was not cancelled.
                          if (!oldTo.equals(event.getTo()) && !event.isCancelled()) {
@@ -24594,7 +24641,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
                              return;
                          }
  
-@@ -2054,9 +2204,12 @@ public class ServerGamePacketListenerImpl
+@@ -2054,9 +2225,12 @@ public class ServerGamePacketListenerImpl
                      if (!this.player.isSpectator()) {
                          // limit how quickly items can be dropped
                          // If the ticks aren't the same then the count starts from 0 and we update the lastDropTick.
@@ -24609,7 +24656,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
                          } else {
                              // Else we increment the drop count and check the amount.
                              this.dropCount++;
-@@ -2090,7 +2243,7 @@ public class ServerGamePacketListenerImpl
+@@ -2090,7 +2264,7 @@ public class ServerGamePacketListenerImpl
                  case ABORT_DESTROY_BLOCK:
                  case STOP_DESTROY_BLOCK:
                      // Paper start - Don't allow digging into unloaded chunks
@@ -24618,7 +24665,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
                          this.player.connection.ackBlockChangesUpTo(packet.getSequence());
                          return;
                      }
-@@ -2184,7 +2337,7 @@ public class ServerGamePacketListenerImpl
+@@ -2184,7 +2358,7 @@ public class ServerGamePacketListenerImpl
                  }
                  // Paper end - improve distance check
                  BlockPos pos = blockHit.getBlockPos();
@@ -24627,7 +24674,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
                      Vec3 distance = location.subtract(Vec3.atCenterOf(pos));
                      double limit = 1.0000001;
                      if (Math.abs(distance.x()) < 1.0000001 && Math.abs(distance.y()) < 1.0000001 && Math.abs(distance.z()) < 1.0000001) {
-@@ -2324,7 +2477,7 @@ public class ServerGamePacketListenerImpl
+@@ -2324,7 +2498,7 @@ public class ServerGamePacketListenerImpl
              for (ServerLevel level : this.server.getAllLevels()) {
                  Entity entity = packet.getEntity(level);
                  if (entity != null) {
@@ -24636,7 +24683,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
                      return;
                  }
              }
-@@ -2353,6 +2506,7 @@ public class ServerGamePacketListenerImpl
+@@ -2353,6 +2527,7 @@ public class ServerGamePacketListenerImpl
          this.removePlayerFromWorld(null);
      }
  
@@ -24644,21 +24691,27 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
      private void removePlayerFromWorld(final @Nullable DisconnectionDetails details) {
          // Paper end - Fix kick event leave message not being sent
          this.chatMessageChain.close();
-@@ -2377,6 +2531,13 @@ public class ServerGamePacketListenerImpl
+@@ -2377,6 +2552,19 @@ public class ServerGamePacketListenerImpl
              quitMessage = details.quitMessage().map(io.papermc.paper.adventure.PaperAdventure::asAdventure).orElse(null);
          }
          quitMessage = this.server.getPlayerList().remove(this.player, quitMessage); // Paper - pass in quitMessage to fix kick message not being used
-+        // Folia - region threading
++        // Folia & Canvas start - region threading
 +        // note: only set after removing, since it can tick the player
-+        if (!this.hackSwitchingConfig) this.disconnectPos = this.player.chunkPosition();
-+        if (!this.hackSwitchingConfig)
++        if (!this.hackSwitchingConfig) {
++            this.disconnectPos = this.player.chunkPosition();
 +            // force chunk to be loaded so that the region is not lost
-+            this.player.level().moonrise$getChunkTaskScheduler().chunkHolderManager.addTicketAtLevel(DISCONNECT_TICKET, this.disconnectPos, ca.spottedleaf.moonrise.patches.chunk_system.scheduling.ChunkHolderManager.MAX_TICKET_LEVEL, this.disconnectTicketId);
-+        // Folia - region threading
++            this.player.level().moonrise$getChunkTaskScheduler().chunkHolderManager.addTicketAtLevel(
++                net.minecraft.server.level.TicketType.DISCONNECT_TICKET,
++                this.disconnectPos,
++                ca.spottedleaf.moonrise.patches.chunk_system.scheduling.ChunkHolderManager.MAX_TICKET_LEVEL,
++                this.disconnectTicketId
++            );
++        }
++        // Folia & Canvas end - region threading
          if ((quitMessage != null) && !quitMessage.equals(net.kyori.adventure.text.Component.empty())) {
              this.server.getPlayerList().broadcastSystemMessage(PaperAdventure.asVanilla(quitMessage), false);
              // Paper end - Adventure
-@@ -2425,7 +2586,7 @@ public class ServerGamePacketListenerImpl
+@@ -2425,7 +2613,7 @@ public class ServerGamePacketListenerImpl
      public void handleChat(final ServerboundChatPacket packet) {
          // CraftBukkit start - async chat
          // SPIGOT-3638
@@ -24667,7 +24720,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
              return;
          }
          // CraftBukkit end
-@@ -2615,7 +2776,7 @@ public class ServerGamePacketListenerImpl
+@@ -2615,7 +2803,7 @@ public class ServerGamePacketListenerImpl
              this.player.resetLastActionTime();
              // CraftBukkit start
              if (sync) {
@@ -24676,7 +24729,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
              } else {
                  chatHandler.run();
              }
-@@ -2695,6 +2856,7 @@ public class ServerGamePacketListenerImpl
+@@ -2695,6 +2883,7 @@ public class ServerGamePacketListenerImpl
          if (rawMessage.isEmpty()) {
              LOGGER.warn("{} tried to send an empty message", this.player.getScoreboardName());
          } else if (this.getCraftPlayer().isConversing()) {
@@ -24684,7 +24737,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
              final String conversationInput = rawMessage;
              this.server.processQueue.add(() -> ServerGamePacketListenerImpl.this.getCraftPlayer().acceptConversationInput(conversationInput));
          } else if (this.player.getChatVisibility() == ChatVisiblity.SYSTEM) { // Re-add "Command Only" flag check
-@@ -2902,8 +3064,26 @@ public class ServerGamePacketListenerImpl
+@@ -2902,9 +3091,27 @@ public class ServerGamePacketListenerImpl
      // Spigot end
  
      public void switchToConfig() {
@@ -24700,6 +24753,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
 +            // avoid adding logout ticket here
 +            this.hackSwitchingConfig = true;
 +        // Folia end - rewrite login process
+         this.player.quitReason = org.bukkit.event.player.PlayerQuitEvent.QuitReason.RECONFIGURATION; // Paper - Add API for quit reason
          this.removePlayerFromWorld();
 +        // Folia start - rewrite login process - move connection ownership to global region
 +        } finally {
@@ -24712,7 +24766,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
          this.send(ClientboundStartConfigurationPacket.INSTANCE);
          this.connection.setupOutboundProtocol(ConfigurationProtocols.CLIENTBOUND);
      }
-@@ -2927,7 +3107,7 @@ public class ServerGamePacketListenerImpl
+@@ -2928,7 +3135,7 @@ public class ServerGamePacketListenerImpl
              }
              // Spigot end
              this.player.resetLastActionTime();
@@ -24721,7 +24775,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
                  AABB targetBounds = target.getBoundingBox();
                  ItemStack mainHandItem = this.player.getMainHandItem();
                  if (this.player.isWithinAttackRange(mainHandItem, targetBounds, io.papermc.paper.configuration.GlobalConfiguration.get().misc.clientInteractionLeniencyDistance.or(3.0))) { // Paper - configurable lenience
-@@ -2970,7 +3150,7 @@ public class ServerGamePacketListenerImpl
+@@ -2971,7 +3178,7 @@ public class ServerGamePacketListenerImpl
              // Spigot end
              this.player.resetLastActionTime();
              this.player.setShiftKeyDown(packet.usingSecondaryAction());
@@ -24730,13 +24784,12 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
                  AABB targetBounds = target.getBoundingBox();
                  if (this.player.isWithinEntityInteractionRange(targetBounds, io.papermc.paper.configuration.GlobalConfiguration.get().misc.clientInteractionLeniencyDistance.or(3.0))) { // Paper - configurable lenience value for interact range
                      InteractionHand hand = packet.hand();
-@@ -3075,6 +3255,13 @@ public class ServerGamePacketListenerImpl
+@@ -3076,6 +3283,12 @@ public class ServerGamePacketListenerImpl
          switch (action) {
              case PERFORM_RESPAWN:
                  if (this.player.wonGame) {
 +                    // Folia start - region threading
 +                    if (true) {
-+                        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(this.player, "Cannot exit from end credits async"); // Canvas - region threading
 +                        this.player.exitEndCredits();
 +                        return;
 +                    }
@@ -24744,7 +24797,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
                      this.player.wonGame = false;
                      this.player = this.server.getPlayerList().respawn(this.player, true, Entity.RemovalReason.CHANGED_DIMENSION, RespawnReason.END_PORTAL); // CraftBukkit
                      this.resetPosition();
-@@ -3085,6 +3272,17 @@ public class ServerGamePacketListenerImpl
+@@ -3086,6 +3299,17 @@ public class ServerGamePacketListenerImpl
                          return;
                      }
  
@@ -24762,22 +24815,22 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
                      this.player = this.server.getPlayerList().respawn(this.player, false, Entity.RemovalReason.KILLED, RespawnReason.DEATH); // CraftBukkit
                      this.resetPosition();
                      this.restartClientLoadTimerAfterRespawn();
-@@ -3633,7 +3831,13 @@ public class ServerGamePacketListenerImpl
+@@ -3634,7 +3858,13 @@ public class ServerGamePacketListenerImpl
          };
          List<String> lines = packet.lines().stream().map(lineLimiter).map(ChatFormatting::stripFormatting).collect(Collectors.toList());
          // Paper end - limit client sign length
 -        this.filterTextPacket(lines).thenAcceptAsync(filteredLines -> this.updateSignText(packet, (List<FilteredText>)filteredLines), this.server);
-+        // Folia start - region threading
-+        this.filterTextPacket(lines).thenAcceptAsync(filteredLines -> this.updateSignText(packet, filteredLines), this.player::queuePacketTask).whenComplete((_, thrown) -> {
++        // Folia & Canvas start - region threading
++        this.filterTextPacket(lines).thenAcceptAsync(filteredLines -> this.updateSignText(packet, filteredLines), this.player::scheduleTo).whenComplete((_, thrown) -> {
 +            if (thrown != null) {
 +                LOGGER.error("Failed to handle sign update packet", thrown);
 +            }
 +        });
-+        // Folia end - region threading
++        // Folia & Canvas end - region threading
      }
  
      private void updateSignText(final ServerboundSignUpdatePacket packet, final List<FilteredText> lines) {
-@@ -3652,7 +3856,7 @@ public class ServerGamePacketListenerImpl
+@@ -3653,7 +3883,7 @@ public class ServerGamePacketListenerImpl
                  return;
              }
              // Paper end - Add API for client-side signs
@@ -24786,7 +24839,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
                  return;
              }
  
-@@ -3790,7 +3994,7 @@ public class ServerGamePacketListenerImpl
+@@ -3791,7 +4021,7 @@ public class ServerGamePacketListenerImpl
          this.chatMessageChain
              .append(
                  () -> {
@@ -24795,7 +24848,7 @@ index 82deab6615f1efb1840b87e9fd755d5ed66a9fb4..637950bf5562414302d161ff2142e243
                      this.player.setChatSession(chatSession);
                      this.server
                          .getPlayerList()
-@@ -3898,19 +4102,7 @@ public class ServerGamePacketListenerImpl
+@@ -3899,19 +4129,7 @@ public class ServerGamePacketListenerImpl
  
      @Override
      public void disconnectAsync(final net.minecraft.network.DisconnectionDetails disconnectionInfo) {
@@ -24862,10 +24915,10 @@ index d8e396e1eb6b4ace01756971f5a464e0655a01cd..1148907597740f2d98f623120e30032a
              if (asyncEvent.getResult() != PlayerPreLoginEvent.Result.ALLOWED) {
                  event.disallow(asyncEvent.getResult(), asyncEvent.kickMessage()); // Paper - Adventure
 diff --git a/net/minecraft/server/network/config/PrepareSpawnTask.java b/net/minecraft/server/network/config/PrepareSpawnTask.java
-index f6601bc30fa37a309923ea9883b04233f83b2c0b..88c4d0225bdf1b69785568af237844461ace6d87 100644
+index f6601bc30fa37a309923ea9883b04233f83b2c0b..8178796014d17945829a050e9cbed4796755eafe 100644
 --- a/net/minecraft/server/network/config/PrepareSpawnTask.java
 +++ b/net/minecraft/server/network/config/PrepareSpawnTask.java
-@@ -95,19 +95,47 @@ public class PrepareSpawnTask implements ConfigurationTask {
+@@ -95,19 +95,48 @@ public class PrepareSpawnTask implements ConfigurationTask {
                  spawnDataLevel = this.server.overworld();
              }
              ServerLevel spawnLevel;
@@ -24899,12 +24952,13 @@ index f6601bc30fa37a309923ea9883b04233f83b2c0b..88c4d0225bdf1b69785568af23784446
 -                .orElseGet(() -> PlayerSpawnFinder.findSpawn(finalSpawnLevel, respawnData.pos()));
 +            spawnLevel.canvas$incrementJoiningPlayers(nameAndId.name()); // Canvas - region threading
 +            if (obtainedWorldStageLock) spawnLevel.canvas$releaseWorldStageLock(); // Canvas - region threading
-+            // Folia start - region threading
-+            CompletableFuture<Vec3> spawnPosition = new java.util.concurrent.CompletableFuture<>();
++            // Folia & Canvas start - region threading
++            final CompletableFuture<Vec3> spawnPosition = new java.util.concurrent.CompletableFuture<>();
 +            if (loadedPosition.position().isPresent()) {
 +                spawnPosition.complete(loadedPosition.position().get());
 +            } else {
-+                ca.spottedleaf.concurrentutil.completable.CallbackCompletable<org.bukkit.Location> spawnComplete = new ca.spottedleaf.concurrentutil.completable.CallbackCompletable<>();
++                final ca.spottedleaf.concurrentutil.completable.CallbackCompletable<org.bukkit.Location>
++                    spawnComplete = new ca.spottedleaf.concurrentutil.completable.CallbackCompletable<>();
 +                spawnComplete.addWaiter((final org.bukkit.Location loc, final Throwable throwable) -> {
 +                    if (throwable != null) {
 +                        spawnPosition.completeExceptionally(throwable);
@@ -24914,11 +24968,11 @@ index f6601bc30fa37a309923ea9883b04233f83b2c0b..88c4d0225bdf1b69785568af23784446
 +                });
 +                ServerPlayer.fudgeSpawnLocation(spawnLevel, spawnComplete);
 +            }
-+            // Folia end - region threading
++            // Folia & Canvas end - region threading
              // Paper end - move logic in Entity to here, to use bukkit supplied world UUID & reset to main world spawn if no valid world is found
              Vec2 spawnAngle = loadedPosition.rotation().orElse(new Vec2(respawnData.yaw(), respawnData.pitch()));
              this.state = new PrepareSpawnTask.Preparing(spawnLevel, spawnPosition, spawnAngle);
-@@ -132,14 +160,42 @@ public class PrepareSpawnTask implements ConfigurationTask {
+@@ -132,14 +161,42 @@ public class PrepareSpawnTask implements ConfigurationTask {
          };
      }
  
@@ -24963,7 +25017,7 @@ index f6601bc30fa37a309923ea9883b04233f83b2c0b..88c4d0225bdf1b69785568af23784446
      public void keepAlive() {
          if (this.state instanceof PrepareSpawnTask.Ready ready) {
              ready.keepAlive();
-@@ -185,7 +241,7 @@ public class PrepareSpawnTask implements ConfigurationTask {
+@@ -185,7 +242,7 @@ public class PrepareSpawnTask implements ConfigurationTask {
              Vec3 spawnPosition = this.spawnPosition.join();
              if (this.chunkLoadFuture == null) {
                  // Paper start - PlayerSpawnLocationEvent
@@ -24972,11 +25026,12 @@ index f6601bc30fa37a309923ea9883b04233f83b2c0b..88c4d0225bdf1b69785568af23784446
                      ServerPlayer player;
                      if (PrepareSpawnTask.this.listener.connection.savedPlayerForLegacyEvents != null) {
                          player = PrepareSpawnTask.this.listener.connection.savedPlayerForLegacyEvents;
-@@ -259,14 +315,26 @@ public class PrepareSpawnTask implements ConfigurationTask {
+@@ -259,14 +316,26 @@ public class PrepareSpawnTask implements ConfigurationTask {
              this.spawnPosition = spawnPosition;
              this.spawnAngle = spawnAngle;
          }
 +        // Folia start - region threading
++
 +        public ServerLevel getSpawnWorld() {
 +            return this.spawnLevel;
 +        }
@@ -24984,7 +25039,6 @@ index f6601bc30fa37a309923ea9883b04233f83b2c0b..88c4d0225bdf1b69785568af23784446
 +        public Vec3 getSpawnPosition() {
 +            return this.spawnPosition;
 +        }
-+
 +        // Folia end - region threading
  
          public void keepAlive() {
@@ -25002,7 +25056,7 @@ index f6601bc30fa37a309923ea9883b04233f83b2c0b..88c4d0225bdf1b69785568af23784446
              // Paper start - configuration api - possibly use legacy saved server player instance
              ServerPlayer player;
              if (connection.savedPlayerForLegacyEvents != null) {
-@@ -281,6 +349,11 @@ public class PrepareSpawnTask implements ConfigurationTask {
+@@ -281,6 +350,11 @@ public class PrepareSpawnTask implements ConfigurationTask {
              }
              // Paper end - configuration api - possibly use legacy saved server player instance
              PrepareSpawnTask.this.listener.paperConnection.applyPendingEntityId(player); // Paper - internal entity id api - possibly override player network id if plugins used internal API to configure it.
@@ -26626,7 +26680,7 @@ index f1c57bc4310784999784d77678ea88912d6e41db..88b1130f5fdd78c53978e497922b3d69
                  && position.closerThan(input.position(), radius)
                  && (
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 5f494954c9b413d433097611a7bb42db22f27408..17f2916e60c673e96e234302fbda857e9c56f8c9 100644
+index 5f494954c9b413d433097611a7bb42db22f27408..8f94516eccc6c8fee4f634dd96f87685f4ea57d3 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -172,7 +172,7 @@ public abstract class Entity
@@ -27016,7 +27070,7 @@ index 5f494954c9b413d433097611a7bb42db22f27408..17f2916e60c673e96e234302fbda857e
          // Paper end - Forward CraftEntity in teleport command
          try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(this.problemPath(), LOGGER)) {
              TagValueOutput entityData = TagValueOutput.createWithContext(reporter, oldEntity.registryAccess());
-@@ -4169,7 +4310,1417 @@ public abstract class Entity
+@@ -4169,7 +4310,1425 @@ public abstract class Entity
          this.portalProcess = oldEntity.portalProcess;
      }
  
@@ -27268,7 +27322,8 @@ index 5f494954c9b413d433097611a7bb42db22f27408..17f2916e60c673e96e234302fbda857e
 +        final Runnable scheduleEntityJoin = () -> {
 +            io.papermc.paper.threadedregions.RegionizedServer.getInstance().taskQueue.queueTickTaskQueue(
 +                destination,
-+                ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkX(pos), ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkZ(pos),
++                ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkX(pos),
++                ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkZ(pos),
 +                () -> {
 +                    try {
 +                        if (!destination.removePendingTeleport(pendingTeleport)) {
@@ -27372,7 +27427,13 @@ index 5f494954c9b413d433097611a7bb42db22f27408..17f2916e60c673e96e234302fbda857e
 +    }
 +
 +    protected void teleportSyncSameRegion(
-+        final Vec3 pos, final @Nullable Float yaw, final @Nullable Float pitch, final @Nullable Vec3 velocity
++        final Vec3 pos,
++        @Nullable
++        final Float yaw,
++        @Nullable
++        final Float pitch,
++        @Nullable
++        final Vec3 velocity
 +    ) {
 +        if (yaw != null) {
 +            this.setYRot(yaw);
@@ -27384,6 +27445,7 @@ index 5f494954c9b413d433097611a7bb42db22f27408..17f2916e60c673e96e234302fbda857e
 +        if (velocity != null) {
 +            this.setDeltaMovement(velocity);
 +        }
++
 +        this.snapTo(pos.x, pos.y, pos.z);
 +        this.setOldPosAndRot();
 +        this.resetStoredPositions();
@@ -28434,7 +28496,7 @@ index 5f494954c9b413d433097611a7bb42db22f27408..17f2916e60c673e96e234302fbda857e
          // Paper start - Fix item duplication and teleport issues
          if ((!this.isAlive() || !this.valid) && (transition.newLevel() != this.level)) {
              LOGGER.warn("Illegal Entity Teleport {} to {}:{}", this, transition.newLevel(), transition.position(), new Throwable());
-@@ -4388,6 +5939,12 @@ public abstract class Entity
+@@ -4388,6 +5947,12 @@ public abstract class Entity
          }
      }
  
@@ -28447,7 +28509,7 @@ index 5f494954c9b413d433097611a7bb42db22f27408..17f2916e60c673e96e234302fbda857e
      protected void removeAfterChangingDimensions() {
          this.setRemoved(Entity.RemovalReason.CHANGED_DIMENSION, null); // CraftBukkit - add Bukkit remove cause
          if (this instanceof Leashable leashable && leashable.isLeashed()) { // Paper - only call if it is leashed
-@@ -4736,6 +6293,12 @@ public abstract class Entity
+@@ -4736,6 +6301,12 @@ public abstract class Entity
      }
  
      public void startSeenByPlayer(final ServerPlayer player) {
@@ -28460,7 +28522,7 @@ index 5f494954c9b413d433097611a7bb42db22f27408..17f2916e60c673e96e234302fbda857e
      }
  
      public void stopSeenByPlayer(final ServerPlayer player) {
-@@ -4745,6 +6308,12 @@ public abstract class Entity
+@@ -4745,6 +6316,12 @@ public abstract class Entity
              new io.papermc.paper.event.player.PlayerUntrackEntityEvent(player.getBukkitEntity(), this.getBukkitEntity()).callEvent();
          }
          // Paper end - entity tracking events
@@ -28473,7 +28535,7 @@ index 5f494954c9b413d433097611a7bb42db22f27408..17f2916e60c673e96e234302fbda857e
      }
  
      public float rotate(final Rotation rotation) {
-@@ -5169,7 +6738,10 @@ public abstract class Entity
+@@ -5169,7 +6746,10 @@ public abstract class Entity
              return;
          }
          // Paper end - Block invalid positions and bounding box
@@ -28485,7 +28547,7 @@ index 5f494954c9b413d433097611a7bb42db22f27408..17f2916e60c673e96e234302fbda857e
              this.position = new Vec3(x, y, z);
              int fx = Mth.floor(x);
              int fy = Mth.floor(y);
-@@ -5200,7 +6772,7 @@ public abstract class Entity
+@@ -5200,7 +6780,7 @@ public abstract class Entity
          }
          // Paper start - Block invalid positions and bounding box; don't allow desync of pos and AABB
          // hanging has its own special logic
@@ -28494,7 +28556,7 @@ index 5f494954c9b413d433097611a7bb42db22f27408..17f2916e60c673e96e234302fbda857e
              this.setBoundingBox(this.makeBoundingBox());
          }
          // Paper end - Block invalid positions and bounding box
-@@ -5275,6 +6847,7 @@ public abstract class Entity
+@@ -5275,6 +6855,7 @@ public abstract class Entity
              DevUtil.logAndPauseIfInIde("Invalid entity rotation: " + yRot + ", discarding.");
          } else {
              this.yRot = yRot;
@@ -28502,7 +28564,7 @@ index 5f494954c9b413d433097611a7bb42db22f27408..17f2916e60c673e96e234302fbda857e
          }
      }
  
-@@ -5287,6 +6860,7 @@ public abstract class Entity
+@@ -5287,6 +6868,7 @@ public abstract class Entity
              DevUtil.logAndPauseIfInIde("Invalid entity rotation: " + xRot + ", discarding.");
          } else {
              this.xRot = Math.clamp(xRot % 360.0F, -90.0F, 90.0F);
@@ -28510,7 +28572,7 @@ index 5f494954c9b413d433097611a7bb42db22f27408..17f2916e60c673e96e234302fbda857e
          }
      }
  
-@@ -5319,6 +6893,12 @@ public abstract class Entity
+@@ -5319,6 +6901,12 @@ public abstract class Entity
          return this.removalReason != null;
      }
  
@@ -28523,7 +28585,7 @@ index 5f494954c9b413d433097611a7bb42db22f27408..17f2916e60c673e96e234302fbda857e
      public Entity.@Nullable RemovalReason getRemovalReason() {
          return this.removalReason;
      }
-@@ -5333,6 +6913,7 @@ public abstract class Entity
+@@ -5333,6 +6921,7 @@ public abstract class Entity
          // Paper end - rewrite chunk system
          org.bukkit.craftbukkit.event.CraftEventFactory.callEntityRemoveEvent(this, cause); // CraftBukkit
          final boolean alreadyRemoved = this.removalReason != null; // Paper - Folia schedulers
@@ -28531,7 +28593,7 @@ index 5f494954c9b413d433097611a7bb42db22f27408..17f2916e60c673e96e234302fbda857e
          if (this.removalReason == null) {
              this.removalReason = reason;
              this.removeEventCause = cause; // Paper
-@@ -5361,6 +6942,10 @@ public abstract class Entity
+@@ -5361,6 +6950,10 @@ public abstract class Entity
          // Paper end
      }
  
@@ -28542,7 +28604,7 @@ index 5f494954c9b413d433097611a7bb42db22f27408..17f2916e60c673e96e234302fbda857e
      // Paper start - Folia schedulers
      /**
       * Invoked only when the entity is truly removed from the server, never to be added to any world.
-@@ -5372,7 +6957,7 @@ public abstract class Entity
+@@ -5372,7 +6965,7 @@ public abstract class Entity
      // Paper end - Folia schedulers
      // Paper start - optimise Folia entity scheduler
      public final void registerScheduler() {
@@ -34664,7 +34726,7 @@ index 1984f4ebdbb418f6eaff6989d4d32adffde9aa22..76a49f7ad585d2ad4d4f9a4a96b65dbb
          private LevelStorageAccess(final String levelId, final Path path) throws IOException {
              this.levelId = levelId;
 diff --git a/net/minecraft/world/level/storage/SavedDataStorage.java b/net/minecraft/world/level/storage/SavedDataStorage.java
-index f902698992ccf49b7b45cfe875b5bf905d68001a..b9cce0b6d557c84393801e16db0a240b0d3a17e2 100644
+index f902698992ccf49b7b45cfe875b5bf905d68001a..0672363bce1930bfadb0f0adc328b8964d18b1df 100644
 --- a/net/minecraft/world/level/storage/SavedDataStorage.java
 +++ b/net/minecraft/world/level/storage/SavedDataStorage.java
 @@ -41,7 +41,7 @@ import org.slf4j.Logger;
@@ -34745,12 +34807,11 @@ index f902698992ccf49b7b45cfe875b5bf905d68001a..b9cce0b6d557c84393801e16db0a240b
      }
  
      public CompoundTag readTagFromDisk(final Path dataFile, final DataFixTypes type, final int newVersion) throws IOException {
-@@ -144,6 +165,64 @@ public class SavedDataStorage implements AutoCloseable {
+@@ -144,6 +165,67 @@ public class SavedDataStorage implements AutoCloseable {
          return gzip;
      }
  
-+    // Folia start - region threading
-+    // Canvas start - region threading
++    // Folia & Canvas start - region threading
 +
 +    // completely change the old "saveMaps" function
 +    // by using this we can be more specific on what
@@ -34759,20 +34820,19 @@ index f902698992ccf49b7b45cfe875b5bf905d68001a..b9cce0b6d557c84393801e16db0a240b
 +    public final CompletableFuture<?> saveSpecific(final java.util.function.Supplier<List<Class<? extends SavedData>>> classTypesSupplier) {
 +        final List<Class<? extends SavedData>> classTypes = classTypesSupplier.get();
 +        if (classTypes.isEmpty()) {
-+            return CompletableFuture.completedFuture(null);
++            return this.pendingWriteFuture;
 +        }
-+    // Canvas end - region threading
-+        Map<SavedDataType<?>, CompoundTag> savedData = new HashMap<>();
-+        RegistryOps<Tag> registryOps = this.registries.createSerializationContext(NbtOps.INSTANCE);
-+        for (Map.Entry<SavedDataType<?>, Optional<SavedData>> entry : this.cache.entrySet()) {
-+            SavedDataType<?> key = entry.getKey();
-+            SavedData state = entry.getValue().orElse(null);
++
++        final Map<SavedDataType<?>, CompoundTag> savedData = new HashMap<>();
++        final RegistryOps<Tag> registryOps = this.registries.createSerializationContext(NbtOps.INSTANCE);
++        for (final Map.Entry<SavedDataType<?>, Optional<SavedData>> entry : this.cache.entrySet()) {
++            final SavedDataType<?> key = entry.getKey();
++            final SavedData state = entry.getValue().orElse(null);
 +
 +            if (state == null || !state.isDirty()) {
 +                continue;
 +            }
 +
-+            // Canvas start - region threading
 +            // check if the type passes, since we only want specific data to pass through
 +            // similar to how Folia does the saveMaps function
 +
@@ -34783,34 +34843,39 @@ index f902698992ccf49b7b45cfe875b5bf905d68001a..b9cce0b6d557c84393801e16db0a240b
 +                    break;
 +                }
 +            }
++
 +            if (!pass) {
-+            // Canvas end - region threading
 +                continue;
 +            }
 +
 +            state.setDirty(false);
-+
 +            savedData.put(key, this.encodeUnchecked(key, state, registryOps));
 +        }
 +
-+        if (savedData.isEmpty()) {
-+            return CompletableFuture.completedFuture(null);
-+        } else {
++        if (!savedData.isEmpty()) {
 +            this.pendingWriteFuture = this.pendingWriteFuture
 +                .thenCompose(
-+                    v -> CompletableFuture.allOf(
-+                        savedData.entrySet().stream().map(entry -> CompletableFuture.runAsync(() -> tryWrite(entry.getKey(), entry.getValue()), Util.DIMENSION_DATA_IO_POOL)).toArray(CompletableFuture[]::new)
++                    (_) -> CompletableFuture.allOf(
++                        savedData.entrySet().stream()
++                            .map((entry) -> CompletableFuture.runAsync(
++                                () -> tryWrite(
++                                    entry.getKey(),
++                                    entry.getValue()
++                                ), Util.DIMENSION_DATA_IO_POOL
++                            ))
++                            .toArray(CompletableFuture[]::new)
 +                    )
 +                );
-+            return this.pendingWriteFuture;
 +        }
++
++        return this.pendingWriteFuture;
 +    }
 +
-+    // Folia end - region threading
++    // Folia & Canvas end - region threading
      public CompletableFuture<?> scheduleSave() {
          if (this.closed) {
              throw new IllegalStateException("Trying to schedule save when SavedDataStorage is already closed");
-@@ -190,8 +269,9 @@ public class SavedDataStorage implements AutoCloseable {
+@@ -190,8 +272,9 @@ public class SavedDataStorage implements AutoCloseable {
          Map<SavedDataType<?>, CompoundTag> tagsToSave = new Object2ObjectArrayMap<>();
          RegistryOps<Tag> ops = this.registries.createSerializationContext(NbtOps.INSTANCE);
          this.cache.forEach((type, optional) -> optional.filter(SavedData::isDirty).ifPresent(data -> {
@@ -34821,7 +34886,7 @@ index f902698992ccf49b7b45cfe875b5bf905d68001a..b9cce0b6d557c84393801e16db0a240b
          }));
          return tagsToSave;
      }
-@@ -199,7 +279,9 @@ public class SavedDataStorage implements AutoCloseable {
+@@ -199,7 +282,9 @@ public class SavedDataStorage implements AutoCloseable {
      private <T extends SavedData> CompoundTag encodeUnchecked(final SavedDataType<T> type, final SavedData data, final RegistryOps<Tag> ops) {
          Codec<T> codec = type.codec();
          CompoundTag tag = new CompoundTag();
