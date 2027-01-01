@@ -1679,7 +1679,7 @@ index 7d5c16c513605ac149d8ce55d0cfe54a837bdb18..4023b9101358734199186a7128e987d9
          // Canvas start - region threading
          // this.playerList.removeAll(this.isRestarting); // Paper
 diff --git a/io/papermc/paper/threadedregions/RegionizedServer.java b/io/papermc/paper/threadedregions/RegionizedServer.java
-index f26e072cf30401a3397a36a503f219f6b153f044..d6bdd1ae59c2db6e87f899adf13b539656efac60 100644
+index 32d2a05a5926d73960f45b5a8270a180adff37a8..129b0180c14bd48984ebf5182239ccb4e37c2d59 100644
 --- a/io/papermc/paper/threadedregions/RegionizedServer.java
 +++ b/io/papermc/paper/threadedregions/RegionizedServer.java
 @@ -298,6 +298,8 @@ public final class RegionizedServer {
@@ -1743,7 +1743,7 @@ index c3fd9244f57d776ad1d2212296f7915a3775813d..2b1321f9baa405ffc0ce2e629d0bc0f4
              // the scheduler will try to schedule for the same time.
              if (this.cancelled.get()) {
 diff --git a/io/papermc/paper/threadedregions/TickRegions.java b/io/papermc/paper/threadedregions/TickRegions.java
-index 062e39c046d65ec36bf6a813a94a75674f056259..36a367301f9ab156efa508bb33ef0819125ff300 100644
+index c5aaa3190861ac73896ac7d9373e94513eb703af..03caf90fbfb552ef84651b7544d676c3117ad09f 100644
 --- a/io/papermc/paper/threadedregions/TickRegions.java
 +++ b/io/papermc/paper/threadedregions/TickRegions.java
 @@ -124,6 +124,7 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
@@ -1770,7 +1770,7 @@ index 062e39c046d65ec36bf6a813a94a75674f056259..36a367301f9ab156efa508bb33ef0819
      }
  
      @Override
-@@ -159,18 +162,19 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
+@@ -159,17 +162,20 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
          scheduler.descheduleRegion(data.tickHandle);
          // old handle cannot be scheduled anymore, copy to a new handle
          data.tickHandle = data.tickHandle.copy();
@@ -1780,18 +1780,17 @@ index 062e39c046d65ec36bf6a813a94a75674f056259..36a367301f9ab156efa508bb33ef0819
      @Override
      public void preMerge(final ThreadedRegionizer.ThreadedRegion<TickRegionData, TickRegionSectionData> from,
                           final ThreadedRegionizer.ThreadedRegion<TickRegionData, TickRegionSectionData> into) {
--
 +        io.canvasmc.canvas.profiler.RegionHooks.merged(from, into); // Canvas - amethyst profiler
+         from.getData().canvas$tickets.consumeIfPresent(SaveAllTicket.class, into.getData().canvas$tickets::softPropagate);
      }
  
      @Override
      public void preSplit(final ThreadedRegionizer.ThreadedRegion<TickRegionData, TickRegionSectionData> from,
                           final java.util.List<ThreadedRegionizer.ThreadedRegion<TickRegionData, TickRegionSectionData>> into) {
--
 +        io.canvasmc.canvas.profiler.RegionHooks.split(from, into); // Canvas - amethyst profiler
-     }
- 
-     public static final class TickRegionSectionData implements ThreadedRegionizer.ThreadedRegionSectionData {}
+         from.getData().canvas$tickets.consumeIfPresent(SaveAllTicket.class, (ticket) -> {
+             if (into.isEmpty()) {
+                 ticket.callback().run();
 diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
 index 40739b098755a7d43de1ec4434ba3b29cb8fab8e..daa17c221b44eaba8ca91ce4e566bbc894c87064 100644
 --- a/net/minecraft/commands/Commands.java
@@ -1817,7 +1816,7 @@ index eebe15316088f7d32595cc7c235c89a6812b5641..1d7b61848df8b94060d97857d47b7ae5
              if (BuiltInRegistries.REGISTRY.keySet().isEmpty()) {
                  throw new IllegalStateException("Unable to load registries");
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index d44901b6176c7109a6d8ab745726499e88f7e010..4a665dc8d8b376afa968da8a69c1cabf94c82498 100644
+index d814c10962e125ab69adc3b4be31748e93463943..86f581c1fbf623e2b1cc3545ccdb560ccc48ac69 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -1284,6 +1284,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
