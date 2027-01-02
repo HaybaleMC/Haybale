@@ -11,7 +11,7 @@ Tests: io.haybale.haybale.compat.HaybaleApiCompatibilityTest
 Upstream-Ownership: Haybale-owned (isolated feature patch on top of Canvas)
 
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServer.java b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-index df55c78f61cee6a27d7497be1391f2530235dfff..8360f10d99f0458591542326e00cd542bc46a777 100644
+index 2448381995c27100776d5ce26adf7ae112bb9d53..1213a0624926f82a0fb596b3ca20ce9d04a6c73b 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 @@ -2841,17 +2841,12 @@ public final class CraftServer implements Server {

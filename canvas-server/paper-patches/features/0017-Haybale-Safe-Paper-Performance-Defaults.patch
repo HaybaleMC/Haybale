@@ -5,7 +5,7 @@ Subject: [PATCH] Haybale Safe Paper Performance Defaults
 
 
 diff --git a/src/main/java/io/papermc/paper/configuration/WorldConfiguration.java b/src/main/java/io/papermc/paper/configuration/WorldConfiguration.java
-index 4097410dccd851bf37e47bf869431ba2a069470b..33956d4f8d17958a80865e1a7b7a4fa0c0bd8f2c 100644
+index b29a6a22c569ac166193fdeca8f804f951a9e674..4bff660285dd183451b41abe8fe35a3dd22546a3 100644
 --- a/src/main/java/io/papermc/paper/configuration/WorldConfiguration.java
 +++ b/src/main/java/io/papermc/paper/configuration/WorldConfiguration.java
 @@ -620,7 +620,7 @@ public class WorldConfiguration extends ConfigurationPart {

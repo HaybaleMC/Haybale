@@ -6,7 +6,7 @@ Subject: [PATCH] HB-05 Entity Command Dispatch, Read-Only TickManager, and
 
 
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServer.java b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-index 1bb2b68c3c4240b5a0bc5a8948ee495b7a86b85d..49d09f025d5754177197eacc7834af5635bc0c40 100644
+index 9d94dacf7387652e7c1e5050a4b0c98d606c1510..51a129caf80ca7dc3fe32e95f2dac56e01880acb 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 @@ -866,6 +866,13 @@ public final class CraftServer implements Server {
@@ -89,7 +89,7 @@ index ff4680dcb1be3e765fab8af09e8d1c9655304792..689163ed60b71595580c1eda89ccf382
      }
  }
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-index b08a6b0efc6134936301de8c794cb4b6b84e203d..2b475bff1e0ac6183347216fd087f6deba789edc 100644
+index 4c5b1b6a831330333f4d5fad3ace86c8b5aef50c..42ac2f452b261e476e332cba4d7b2682fc66cae3 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
 @@ -630,6 +630,12 @@ public class CraftWorld extends CraftRegionAccessor implements World {

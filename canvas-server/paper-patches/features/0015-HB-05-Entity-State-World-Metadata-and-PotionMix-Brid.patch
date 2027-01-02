@@ -22,10 +22,10 @@ index e9efdefbbda05e751fbc068131a8699f6c48e2bc..23fffab0da49d1ee07eaf1b25654318d
          final RecipeManager recipeManager = this.server.getRecipeManager();
          final RegistryAccess registryAccess = this.server.registryAccess();
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-index 2b475bff1e0ac6183347216fd087f6deba789edc..d77d4a67843e70df22c0b580f5c64ca4d851366a 100644
+index 42ac2f452b261e476e332cba4d7b2682fc66cae3..e9c332da28fa6417548597c60fc9e1cc7c85ac46 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-@@ -1651,6 +1651,14 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -1653,6 +1653,14 @@ public class CraftWorld extends CraftRegionAccessor implements World {
  
      @Override
      public void setMetadata(String metadataKey, MetadataValue newMetadataValue) {
@@ -40,7 +40,7 @@ index 2b475bff1e0ac6183347216fd087f6deba789edc..d77d4a67843e70df22c0b580f5c64ca4
          io.papermc.paper.threadedregions.RegionizedServer.ensureGlobalTickThread("Cannot modify metadata off of the global region"); // Folia - region threading
          this.server.getWorldMetadata().setMetadata(this, metadataKey, newMetadataValue);
      }
-@@ -1669,6 +1677,14 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -1671,6 +1679,14 @@ public class CraftWorld extends CraftRegionAccessor implements World {
  
      @Override
      public void removeMetadata(String metadataKey, Plugin owningPlugin) {
@@ -99,10 +99,10 @@ index fb2f18f96fb5ed7b24ed4856bbc3d239104e0471..e31f9bedaa2acfa599612f3190253ce9
      }
  
 diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftLivingEntity.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftLivingEntity.java
-index 61a46f90cc541273ec9f44dc605d561c69304a03..e06413d18dd023163a41ce4fb550a337a1e06aa5 100644
+index ac614b2e0933ce9a9f69d5a9c78eb57f21d34819..efa122b8f5ef85bd118109138954f239f31a9405 100644
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftLivingEntity.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftLivingEntity.java
-@@ -130,6 +130,14 @@ public class CraftLivingEntity extends CraftEntity implements LivingEntity {
+@@ -131,6 +131,14 @@ public class CraftLivingEntity extends CraftEntity implements LivingEntity {
      @Override
      public void setHealth(double health) {
          health = (float) health;
@@ -118,10 +118,10 @@ index 61a46f90cc541273ec9f44dc605d561c69304a03..e06413d18dd023163a41ce4fb550a337
          Preconditions.checkArgument(health >= 0 && health <= this.getMaxHealth(),
              "Health value (%s) must be between 0 and %s. (attribute base value: %s%s)",
 diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
-index 5edd24052ddb8a47f7bc6cf2c770b2e59aeb704c..59a331c9a2aaa45073a42645a5fb58744ac8be94 100644
+index c9c8318ae69a23be669867e903683eec2967af04..8de32927d60b06d756a759e889fa0f1598021d02 100644
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
-@@ -1403,6 +1403,12 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
+@@ -1409,6 +1409,12 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
  
      @Override
      public void saveData() {
@@ -134,7 +134,7 @@ index 5edd24052ddb8a47f7bc6cf2c770b2e59aeb704c..59a331c9a2aaa45073a42645a5fb5874
          ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(this.entity, "Cannot save data async"); // Canvas - region guards
          this.server.getHandle().playerIo.save(this.getHandle());
      }
-@@ -1763,6 +1769,12 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
+@@ -1769,6 +1775,12 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
      @Override
      public void setGameMode(GameMode mode) {
          Preconditions.checkArgument(mode != null, "GameMode cannot be null");
@@ -147,7 +147,7 @@ index 5edd24052ddb8a47f7bc6cf2c770b2e59aeb704c..59a331c9a2aaa45073a42645a5fb5874
          io.canvasmc.canvas.util.TickGuard.guard(this.entity, "Cannot set gamemode async"); // Canvas - region guards
          if (this.getHandle().connection == null) return;
  
-@@ -1835,6 +1847,12 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
+@@ -1841,6 +1853,12 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
      @Override
      public void setExp(float exp) {
          Preconditions.checkArgument(exp >= 0.0 && exp <= 1.0, "Experience progress must be between 0.0 and 1.0 (%s)", exp);
@@ -160,7 +160,7 @@ index 5edd24052ddb8a47f7bc6cf2c770b2e59aeb704c..59a331c9a2aaa45073a42645a5fb5874
          this.getHandle().experienceProgress = exp;
          this.getHandle().lastSentExp = -1;
      }
-@@ -1847,6 +1865,12 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
+@@ -1853,6 +1871,12 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
      @Override
      public void setLevel(int level) {
          Preconditions.checkArgument(level >= 0, "Experience level must not be negative (%s)", level);
@@ -173,7 +173,7 @@ index 5edd24052ddb8a47f7bc6cf2c770b2e59aeb704c..59a331c9a2aaa45073a42645a5fb5874
          this.getHandle().setExperienceLevels(level);
      }
  
-@@ -2561,6 +2585,12 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
+@@ -2586,6 +2610,12 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
  
      @Override
      public void setFlying(boolean value) {
@@ -186,7 +186,7 @@ index 5edd24052ddb8a47f7bc6cf2c770b2e59aeb704c..59a331c9a2aaa45073a42645a5fb5874
          boolean needsUpdate = getHandle().getAbilities().flying != value; // Paper - Only refresh abilities if needed
          if (!this.getAllowFlight()) {
              Preconditions.checkArgument(!value, "Player is not allowed to fly (check #getAllowFlight())");
-@@ -2577,6 +2607,12 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
+@@ -2602,6 +2632,12 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
  
      @Override
      public void setAllowFlight(boolean value) {
@@ -199,7 +199,7 @@ index 5edd24052ddb8a47f7bc6cf2c770b2e59aeb704c..59a331c9a2aaa45073a42645a5fb5874
          if (this.isFlying() && !value) {
              this.getHandle().getAbilities().flying = false;
          }
-@@ -2668,10 +2704,16 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
+@@ -2693,10 +2729,16 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
      @Override
      public void setScoreboard(Scoreboard scoreboard) {
          Preconditions.checkArgument(scoreboard != null, "Scoreboard cannot be null");

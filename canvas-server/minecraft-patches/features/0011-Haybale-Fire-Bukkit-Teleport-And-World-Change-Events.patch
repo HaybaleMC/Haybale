@@ -5,10 +5,10 @@ Subject: [PATCH] Haybale Fire Bukkit Teleport And World Change Events
 
 
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 4d9837218b62b5d3e25b16fe49fc470860aa6422..6df243b34adf299cc3ba27ed4853405d9a949f8f 100644
+index 61f1fd630e157d40f74d6f4f2b8347c18e0bf352..6950580693a195e1b1d699b814860450cdbb8e57 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -2116,11 +2116,12 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -2122,11 +2122,12 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          ServerPlayer.this.setDeltaMovement(Vec3.ZERO);
  
          // placeInAsync will update the world
@@ -22,7 +22,7 @@ index 4d9837218b62b5d3e25b16fe49fc470860aa6422..6df243b34adf299cc3ba27ed4853405d
              TELEPORT_FLAG_LOAD_CHUNK | TELEPORT_FLAGS_PLAYER_RESPAWN,
              passengerTree, // note: we expect this to just be the player, no passengers
              (_) -> {
-@@ -2144,6 +2145,19 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -2150,6 +2151,19 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
                  ServerPlayer.this.connection.restartClientLoadTimerAfterRespawn();
                  // now the respawn logic is complete
  
@@ -43,10 +43,10 @@ index 4d9837218b62b5d3e25b16fe49fc470860aa6422..6df243b34adf299cc3ba27ed4853405d
                  if (respawnComplete != null) {
                      respawnComplete.accept(ServerPlayer.this);
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 8d67c110b6a8fd1d6c14ec75afc425d92c6c1ba0..5ff9e835845a9d7886509184c84634e8f2a0bbb8 100644
+index 7486fd0650384a6d06a46c48b3cb0c83711f450c..44e10b8d3e00a1895f645071fc657f391ae0cc4e 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -4955,38 +4955,76 @@ public abstract class Entity
+@@ -4956,38 +4956,76 @@ public abstract class Entity
          final ServerLevel originWorld = (ServerLevel) this.level();
  
          boolean isSameRegion = isIsSameRegion(destination, pos, teleportFlags);
@@ -137,7 +137,7 @@ index 8d67c110b6a8fd1d6c14ec75afc425d92c6c1ba0..5ff9e835845a9d7886509184c84634e8
  
          // verify and set the transfer state
          final io.canvasmc.canvas.threadedregions.world.entities.EntityRegionTransferState previousTransferState = getRegionTransferState();
-@@ -5109,6 +5147,25 @@ public abstract class Entity
+@@ -5110,6 +5148,25 @@ public abstract class Entity
                  serverPlayer.refresh(false);
              }
  

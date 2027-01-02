@@ -12,10 +12,10 @@ Tests: io.haybale.haybale.compat.HaybaleApiCompatibilityTest
 Upstream-Ownership: Haybale-owned (isolated feature patch on top of Canvas)
 
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-index 0ab0acab2d95a34fb704e35b4a51271f43360b49..b08a6b0efc6134936301de8c794cb4b6b84e203d 100644
+index 76d4f7a93e7350336272e86e65370eab6892ccad..4c5b1b6a831330333f4d5fad3ace86c8b5aef50c 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-@@ -1369,6 +1369,12 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -1371,6 +1371,12 @@ public class CraftWorld extends CraftRegionAccessor implements World {
  
      @Override
      public void setPVP(boolean pvp) {
@@ -28,7 +28,7 @@ index 0ab0acab2d95a34fb704e35b4a51271f43360b49..b08a6b0efc6134936301de8c794cb4b6
          this.setGameRule(GameRules.PVP, pvp);
      }
  
-@@ -1601,12 +1607,27 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -1603,12 +1609,27 @@ public class CraftWorld extends CraftRegionAccessor implements World {
  
      @Override
      public void setHardcore(boolean hardcore) {
@@ -43,7 +43,7 @@ index 0ab0acab2d95a34fb704e35b4a51271f43360b49..b08a6b0efc6134936301de8c794cb4b6
      }
  
      @Override
-     public void setTicksPerSpawns(SpawnCategory spawnCategory, int ticksPerCategorySpawn) {
+     public synchronized void setTicksPerSpawns(SpawnCategory spawnCategory, int ticksPerCategorySpawn) { // Folia & Canvas - region threading
 +        // Haybale start - HB-05 - safe global-tick dispatch for legacy world settings setters
 +        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.canDispatchWorldSettingsToGlobalTick()) {
 +            Preconditions.checkArgument(spawnCategory != null, "SpawnCategory cannot be null");
@@ -56,10 +56,10 @@ index 0ab0acab2d95a34fb704e35b4a51271f43360b49..b08a6b0efc6134936301de8c794cb4b6
          io.papermc.paper.threadedregions.RegionizedServer.ensureGlobalTickThread("Cannot modify server settings off of the global region"); // Folia - region threading
          Preconditions.checkArgument(spawnCategory != null, "SpawnCategory cannot be null");
          Preconditions.checkArgument(CraftSpawnCategory.isValidForLimits(spawnCategory), "SpawnCategory.%s are not supported", spawnCategory);
-@@ -1667,6 +1688,15 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -1669,6 +1690,15 @@ public class CraftWorld extends CraftRegionAccessor implements World {
  
      @Override
-     public void setSpawnLimit(SpawnCategory spawnCategory, int limit) {
+     public synchronized void setSpawnLimit(SpawnCategory spawnCategory, int limit) { // Folia & Canvas - region threading
 +        // Haybale start - HB-05 - safe global-tick dispatch for legacy world settings setters
 +        if (io.haybale.haybale.compat.HaybaleCompatibilityManager.canDispatchWorldSettingsToGlobalTick()) {
 +            Preconditions.checkArgument(spawnCategory != null, "SpawnCategory cannot be null");
@@ -72,7 +72,7 @@ index 0ab0acab2d95a34fb704e35b4a51271f43360b49..b08a6b0efc6134936301de8c794cb4b6
          io.papermc.paper.threadedregions.RegionizedServer.ensureGlobalTickThread("Cannot modify server settings off of the global region"); // Folia - region threading
          Preconditions.checkArgument(spawnCategory != null, "SpawnCategory cannot be null");
          Preconditions.checkArgument(CraftSpawnCategory.isValidForLimits(spawnCategory), "SpawnCategory.%s are not supported", spawnCategory);
-@@ -1797,6 +1827,25 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -1799,6 +1829,25 @@ public class CraftWorld extends CraftRegionAccessor implements World {
      @SuppressWarnings({"unchecked", "rawtypes"})
      @Override
      public boolean setGameRuleValue(String rule, String value) {
@@ -98,7 +98,7 @@ index 0ab0acab2d95a34fb704e35b4a51271f43360b49..b08a6b0efc6134936301de8c794cb4b6
          io.papermc.paper.threadedregions.RegionizedServer.ensureGlobalTickThread("Cannot modify server settings off of the global region"); // Folia - region threading
          // No null values allowed
          if (rule == null || value == null) return false;
-@@ -1843,6 +1892,27 @@ public class CraftWorld extends CraftRegionAccessor implements World {
+@@ -1845,6 +1894,27 @@ public class CraftWorld extends CraftRegionAccessor implements World {
  
      @Override
      public <T> boolean setGameRule(org.bukkit.@NotNull GameRule<T> rule, @NotNull T newValue) {
