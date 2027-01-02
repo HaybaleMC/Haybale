@@ -77,7 +77,7 @@ jobs:
           SAFE_TARGET="$(echo "${TARGET_BRANCH}" | tr '/' '-')"
           echo "behind_count=${BEHIND_COUNT}" >> "$GITHUB_OUTPUT"
           echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
-          echo "branch_name=chore/upstream-${SAFE_TARGET}-${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "branch_name=chore/upstream-${SAFE_TARGET}" >> "$GITHUB_OUTPUT"
 
           if [ "$BEHIND_COUNT" -eq 0 ]; then
             echo "Already up to date with CraftCanvasMC/Canvas (${UPSTREAM_BRANCH} @ ${SHORT_SHA})."
@@ -202,7 +202,7 @@ jobs:
           PATCHES_OK: ${{ steps.verify.outputs.patches_ok }}
           TESTS_OK: ${{ steps.verify.outputs.tests_ok }}
         run: |
-          if ! git push --force-with-lease origin "${BRANCH_NAME}"; then
+          if ! git push --force origin "${BRANCH_NAME}"; then
             echo "push_failed=true" >> "$GITHUB_OUTPUT"
             echo "Push rejected (likely because upstream modified .github/workflows/*, which GITHUB_TOKEN cannot push)."
             exit 0
@@ -236,7 +236,7 @@ jobs:
 
           EXISTING_PR="$(gh pr list --head "${BRANCH_NAME}" --state open --json number --jq '.[0].number // empty')"
           if [ -n "$EXISTING_PR" ]; then
-            gh pr edit "$EXISTING_PR" --body "$BODY"
+            gh pr edit "$EXISTING_PR" --title "sync canvas ${SHORT_SHA} (${TARGET_BRANCH})" --body "$BODY"
             echo "pr_opened=true" >> "$GITHUB_OUTPUT"
           else
             if gh pr create \
