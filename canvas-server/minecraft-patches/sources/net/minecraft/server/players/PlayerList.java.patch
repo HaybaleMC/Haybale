@@ -39,7 +39,16 @@
          this.playersByName.put(player.getScoreboardName().toLowerCase(java.util.Locale.ROOT), player); // Spigot
          this.playersByUUID.put(player.getUUID(), player);
          this.server.invalidateConsoleCommandData(); // Paper - Console command view
-@@ -358,7 +_,11 @@
+@@ -351,7 +_,7 @@
+                 // Paper end - Add Listing API for Player
+             }
+ 
+-            if (entityplayer1 == player || !entityplayer1.sentListPacket || !bukkitPlayer.canSee(entityplayer1.getBukkitEntity())) { // Paper - Use single player info update packet on join; Don't include joining player // Folia & Canvas - region threading - skip players still joining
++            if (entityplayer1 == player || !entityplayer1.sentListPacket || !bukkitPlayer.canSeeNonSelf(entityplayer1.getBukkitEntity())) { // Paper - Use single player info update packet on join; Don't include joining player // Folia & Canvas - region threading - skip players still joining // Canvas - optimize canSee checks
+                 continue;
+             }
+ 
+@@ -359,7 +_,11 @@
          }
          // Paper start - Use single player info update packet on join
          if (!onlinePlayers.isEmpty()) {
@@ -52,7 +61,7 @@
          }
          // Paper end - Use single player info update packet on join
          player.sentListPacket = true;
-@@ -504,6 +_,7 @@
+@@ -506,6 +_,7 @@
          if (advancements != null) {
              advancements.save();
          }
@@ -60,7 +69,7 @@
      }
  
      public net.kyori.adventure.text.@Nullable Component remove(final ServerPlayer player) { // Paper - return Component
-@@ -572,6 +_,7 @@
+@@ -574,6 +_,7 @@
          player.getBukkitEntity().packetProcessor.close(); // Folia - region threading
          player.getAdvancements().clearTriggers();
          this.players.remove(player);
@@ -68,7 +77,7 @@
          this.playersByName.remove(player.getScoreboardName().toLowerCase(java.util.Locale.ROOT)); // Spigot
          this.server.invalidateConsoleCommandData(); // Paper - Console command view
          this.server.getCustomBossEvents().onPlayerDisconnect(player);
-@@ -600,6 +_,7 @@
+@@ -604,6 +_,7 @@
          // This removes the scoreboard (and player reference) for the specific player in the manager
          this.cserver.getScoreboardManager().removePlayer(player.getBukkitEntity());
          // CraftBukkit end
@@ -76,16 +85,16 @@
          return playerQuitEvent.quitMessage(); // Paper - Adventure
      }
  
-@@ -816,6 +_,20 @@
+@@ -820,6 +_,20 @@
      }
  
      public void tick() {
 +        // Canvas start - optimize playerlist tick
 +        if (io.canvasmc.canvas.GlobalConfiguration.getInstance().networking.alternativePlayerListTick) {
-+            PlayerListBucket bucket = this.canvas$infoBuckets[this.sendAllPlayerInfoIn];
++            final PlayerListBucket bucket = this.canvas$infoBuckets[this.sendAllPlayerInfoIn];
 +
 +            if (bucket != null) {
-+                bucket.tick(this.players.toArray(new ServerPlayer[0]));
++                bucket.tick(this.players);
 +            }
 +
 +            if (++this.sendAllPlayerInfoIn >= SEND_PLAYER_INFO_INTERVAL) {
@@ -97,32 +106,35 @@
          if (++this.sendAllPlayerInfoIn > 600) {
              // CraftBukkit start
              // Folia start - region threading
-@@ -829,6 +_,62 @@
+@@ -833,6 +_,83 @@
              this.sendAllPlayerInfoIn = 0;
          }
      }
 +    // Canvas start - optimize playerlist tick
 +
-+    public void canvas$pushToBuckets(ServerPlayer player) {
++    public void canvas$pushToBuckets(final ServerPlayer player) {
 +        if (!io.papermc.paper.threadedregions.RegionizedServer.isGlobalTickThread()) {
 +            io.papermc.paper.threadedregions.RegionizedServer.getInstance().addTask(() -> canvas$pushToBuckets(player));
 +            return;
 +        }
++
 +        PlayerListBucket bucket = this.canvas$infoBuckets[player.canvas$infoBucketIndex];
 +        if (bucket == null) {
 +            this.canvas$infoBuckets[player.canvas$infoBucketIndex] = new PlayerListBucket(new ServerPlayer[]{player});
 +            return;
 +        }
++
 +        this.canvas$infoBuckets[player.canvas$infoBucketIndex] = bucket = new PlayerListBucket(java.util.Arrays.copyOf(bucket.bucket(), bucket.bucket().length + 1));
 +        bucket.bucket()[bucket.bucket().length - 1] = player;
 +    }
 +
-+    public void canvas$removeFromBuckets(ServerPlayer player) {
++    public void canvas$removeFromBuckets(final ServerPlayer player) {
 +        if (!io.papermc.paper.threadedregions.RegionizedServer.isGlobalTickThread()) {
 +            io.papermc.paper.threadedregions.RegionizedServer.getInstance().addTask(() -> canvas$removeFromBuckets(player));
 +            return;
 +        }
-+        PlayerListBucket bucket = this.canvas$infoBuckets[player.canvas$infoBucketIndex];
++
++        final PlayerListBucket bucket = this.canvas$infoBuckets[player.canvas$infoBucketIndex];
 +        if (bucket != null) {
 +            if (bucket.bucket().length == 1) {
 +                if (bucket.bucket()[0] == player) {
@@ -142,17 +154,35 @@
 +    }
 +
 +    private record PlayerListBucket(ServerPlayer[] bucket) {
-+        public void tick(ServerPlayer[] allPlayers) {
-+            List<ServerPlayer> players = java.util.Arrays.asList(allPlayers);
++        public void tick(final List<ServerPlayer> players) {
 +
++            // targets that dont have visibility overrides all return the same packet,
++            // so we can reduce the amount of times we recreate this packet
++
++            ClientboundPlayerInfoUpdatePacket shared = null;
 +            for (int i = bucket.length - 1; i >= 0; i--) {
-+                ServerPlayer target = bucket[i];
-+                target.connection.send(
-+                    new ClientboundPlayerInfoUpdatePacket(
++                final ServerPlayer target = bucket[i];
++                final org.bukkit.craftbukkit.entity.CraftPlayer targetBukkit = target.getBukkitEntity();
++
++                final ClientboundPlayerInfoUpdatePacket packet;
++                if (!targetBukkit.hasVisibilityOverrides() && targetBukkit.isVisibleByDefault()) {
++                    if (shared == null) {
++                        shared = new ClientboundPlayerInfoUpdatePacket(
++                            EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LATENCY),
++                            com.google.common.collect.Collections2.filter(players, (player) -> player.getBukkitEntity().isVisibleByDefault())
++                        );
++                    }
++                    packet = shared;
++                }
++                else {
++                    // has visibility overrides, we need to make a specific packet for this player
++                    packet = new ClientboundPlayerInfoUpdatePacket(
 +                        EnumSet.of(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_LATENCY),
-+                        com.google.common.collect.Collections2.filter(players, t -> target.getBukkitEntity().canSee(t.getBukkitEntity()))
-+                    )
-+                );
++                        com.google.common.collect.Collections2.filter(players, (player) -> targetBukkit.canSee(player.getBukkitEntity()))
++                    );
++                }
++
++                target.connection.send(packet);
 +            }
 +        }
 +    }
@@ -160,7 +190,52 @@
  
      // CraftBukkit start - add a world/entity limited version
      public void broadcastAll(Packet packet, net.minecraft.world.entity.player.Player entityhuman) {
-@@ -1027,16 +_,19 @@
+@@ -1036,6 +_,44 @@
+         return this.playersByName.get(name.toLowerCase(java.util.Locale.ROOT)); // Spigot
+     }
+ 
++    // Canvas start - optimize broadcast iteration
++    /**
++     * Essentially this just takes an actual {@link net.minecraft.world.level.Level} object so we can iterate over only
++     * those players in the world to try and skip iterating over players that guaranteed wont get this broadcast
++     */
++    public void broadcastToWorld(
++        @Nullable
++        final Player except,
++        final double x,
++        final double y,
++        final double z,
++        final double range,
++        final ServerLevel world,
++        final Packet<?> packet
++    ) {
++        final double rangeSq = range * range;
++        final org.bukkit.entity.Entity exceptBukkit = except == null ? null : except.getBukkitEntity();
++        for (final ServerPlayer player : world.players()) {
++            if (player == except) {
++                continue;
++            }
++
++            final double xd = x - player.getX();
++            final double yd = y - player.getY();
++            final double zd = z - player.getZ();
++            if ((xd * xd + yd * yd + zd * zd) >= rangeSq) {
++                continue;
++            }
++
++            if (exceptBukkit != null && !player.getBukkitEntity().canSeeNonSelf(exceptBukkit)) {
++                continue;
++            }
++
++            player.connection.send(packet);
++        }
++    }
++
++    // Canvas end - optimize broadcast iteration
+     public void broadcast(
+         final @Nullable Player except,
+         final double x,
+@@ -1046,16 +_,19 @@
          final Packet<?> packet
      ) {
          for (ServerPlayer player : this.players) { // Folia - region threading
@@ -177,7 +252,7 @@
                  if (xd * xd + yd * yd + zd * zd < range * range) {
 +                    // Canvas start - from above
 +                    // CraftBukkit start - Test if player receiving packet can see the source of the packet
-+                    if (except != null && !player.getBukkitEntity().canSee(except.getBukkitEntity())) {
++                    if (except != null && !player.getBukkitEntity().canSeeNonSelf(except.getBukkitEntity())) { // Canvas - optimize canSee checks
 +                        continue;
 +                    }
 +                    // CraftBukkit end
@@ -185,7 +260,7 @@
                      player.connection.send(packet);
                  }
              }
-@@ -1054,9 +_,9 @@
+@@ -1073,9 +_,9 @@
              int numSaved = 0;
              final long now = System.nanoTime(); // Folia - region threading
              final long timeInterval = (long)interval * io.papermc.paper.threadedregions.TickRegionScheduler.getTimeBetweenTicks(); // Folia - region threading // Canvas - region threading
@@ -197,7 +272,7 @@
                  continue;
              }
              // Folia end - region threading
-@@ -1300,6 +_,7 @@
+@@ -1319,6 +_,7 @@
      }
  
      public boolean verifyChatTrusted(final PlayerChatMessage message) {
